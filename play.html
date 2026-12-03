@@ -144,7 +144,14 @@
       childList: true, subtree: true, attributes: true, attributeFilter: ['open']
     });
   }
+  function showDuelLink() {
+    if (!location.hash.startsWith('#duel=')) return;
+    const target = 'wonderkid.html' + location.hash;
+    if (gameFrame.getAttribute('src') !== target) gameFrame.src = target;
+  }
   gameFrame.addEventListener('load', fitGameOnPhone);
+  window.addEventListener('hashchange', showDuelLink);
+  showDuelLink();
   phoneLayout.addEventListener('change', fitGameOnPhone);
   fitGameOnPhone();
 </script>

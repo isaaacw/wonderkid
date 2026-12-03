@@ -38,6 +38,14 @@
     background:linear-gradient(90deg,var(--pink) 0 20%,var(--orange) 20% 40%,var(--gold) 40% 60%,var(--blue) 60% 80%,var(--green) 80% 100%);}
   #app{width:100%; max-width:480px; min-height:100%; display:flex; flex-direction:column; padding:18px 12px 12px; position:relative;}
 
+  .duel-options{margin-top:12px;padding:10px;border:var(--line);border-radius:10px}
+  .duel-options legend{font-weight:800;padding:0 6px}
+  .duel-options label{display:block;padding:7px 0;cursor:pointer}
+  .duel-options label span{display:block;margin-left:23px;font-size:13px;color:var(--text2)}
+  .duel-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+  .duel-column{min-width:0;overflow-wrap:anywhere;border:var(--line);background:var(--paper);border-radius:10px;padding:8px}
+  .duel-column h3{font:14px var(--display);margin-bottom:4px}
+  .duel-stat{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 4px;border-top:1px solid var(--dash);font-size:12px;padding:3px 0}
   /* ---------- HUD ---------- */
   #hud{display:none; background:var(--card); border:var(--line); box-shadow:var(--shadow);
     border-radius:var(--radius); padding:12px 14px; margin-bottom:14px;}
@@ -166,6 +174,7 @@
     <div class="track"><div class="fill" id="cb-fill" style="width:0%; background:repeating-linear-gradient(45deg,var(--pink) 0 10px,var(--orange) 10px 20px);"></div></div>
   </div>
 </div>
+<script src="career-duel.js"></script>
 <script>
 /* ============================================================
    WONDERKID — A Football Life
@@ -275,7 +284,7 @@ function potRoll(){
   const r=RNG();
   return Math.min(100,Math.round(81+8*r+13*Math.pow(r,5)));
 }
-function newGame(name,country,pos,traits,daily,av){
+function newGame(name,country,pos,traits,daily,av,duel=null){
   S = {
     name, country, pos, traits,
     age:16, season:1, week:0,
@@ -286,11 +295,12 @@ function newGame(name,country,pos,traits,daily,av){
     training:"tec", injury:0, contractYears:2,
     ssn:{apps:0,goals:0,assists:0,rsum:0,motm:0,x1:0,x2:0,tp:0,gp:0,rivalEdge:0},
     car:{apps:0,goals:0,assists:0,caps:0,intGoals:0,earnings:0,trophies:[],awards:[],clubs:[],ballonDor:0,seasons:[]},
-    flags:{}, pendingEvent:null, phase:"week",
-    rngState: daily ? ((dailySeed()^0x1F123BB5)|0) : null,
+    flags:{}, pendingEvent:null, phase:duel ? "training" : "week",
+    ...(duel ? {duel} : {}),
+    rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((dailySeed()^0x1F123BB5)|0) : null,
     daily: daily ? dailyKey() : null
   };
-  if(daily){ // everyone on Earth gets this exact prospect today
+  if(daily || duel?.mode==="same"){ // seeded modes can share an identical prospect
     S.name=pick(FIRST)+" "+pick(LAST); S.country=pick(COUNTRIES);
     S.pos=pick(["ST","W","AM","CB"]);
     const tk=TRAIT_POOL[S.pos].concat(SHARED_TRAITS); S.traits=[];
@@ -322,7 +332,14 @@ function ovr(){
   const a=S.attrs, w={ST:[.38,.22,.2,.2],W:[.34,.3,.14,.22],AM:[.42,.16,.14,.28],CB:[.24,.18,.34,.24]}[S.pos];
   return Math.round(a.tec*w[0]+a.pac*w[1]+a.phy*w[2]+a.men*w[3]);
 }
-function save(){ try{localStorage.setItem("wonderkid_save",JSON.stringify(S));}catch(e){} }
+function save(){
+  if(S?.duel){
+    const d=S.duel, r=duelRead(d);
+    duelWrite(d,{...r,save:S});
+    return;
+  }
+  try{localStorage.setItem("wonderkid_save",JSON.stringify(S));}catch(e){}
+}
 function load(){ try{const d=localStorage.getItem("wonderkid_save"); if(d){S=JSON.parse(d); if(S.fan===undefined){S.fan=50;S.mgr=55;S.team=50;} return true;}}catch(e){} return false; }
 function wipe(){ try{localStorage.removeItem("wonderkid_save");}catch(e){} }
 function hasCareerSave(){
@@ -710,12 +727,16 @@ function hud(){
   $("cb-fill").style.width=clamp(((S.age-16)+S.week/WEEKS)/22*100,2,100)+"%";
   $("cb-phase").textContent=(S.age<19?"Prospect":S.age<24?"Breakthrough":S.age<30?"PRIME":S.age<34?"Veteran":"Twilight")+" · age "+S.age;
 }
-function card(html){ stage.innerHTML=`<div class="card">${html}</div>`; hud(); }
+function card(html){
+  const duelNav=S?.duel ? '<button class="btn alt" onclick="duelLobby(S.duel)">Career Duel hub</button>' : "";
+  stage.innerHTML=`<div class="card">${html}${duelNav}</div>`;
+  hud();
+}
 
 /* ---------- Screens ---------- */
 function screenStart(){
   const hasSave=hasCareerSave();
-  S=null; hud();
+  duelCreate=false; S=null; hud();
   stage.innerHTML=`
    <div class="poster-art"><svg viewBox="0 0 240 122" xmlns="http://www.w3.org/2000/svg">
      <circle cx="186" cy="42" r="36" fill="#ef5da8" stroke="#171310" stroke-width="2.5"/>
@@ -733,6 +754,7 @@ function screenStart(){
    <div class="card">
     ${hasSave?`<button class="btn gold" onclick="load()&&go()">▶ Continue career</button>`:""}
     <button class="btn ${hasSave?"alt":""}" onclick="screenCreate()">+ New career<span class="sub">Auto-saves as you go — play in bursts or binge a whole life</span></button>
+    <button class="btn alt" onclick="duelSetup()">🤝 Career Duel<span class="sub">Challenge a friend to two careers</span></button>
     <button class="btn alt" onclick="startDaily()">📅 Daily Challenge<span class="sub">${dailyBestText()}</span></button>
     <button class="btn alt" onclick="showAchievements()">🏅 Achievements<span class="sub">${achCount()} unlocked — they survive retirement</span></button>
     <button class="btn alt" onclick="showHall()">🏛 Hall of Fame<span class="sub">${hofAll().length?hofAll().length+" legend"+(hofAll().length>1?"s":"")+" immortalised":"Your retired careers live here"}</span></button>
@@ -758,7 +780,8 @@ function screenCreate(){
       `<div class="chip ${i===0?"sel":""}" data-k="${k}" onclick="selPos(this)"><div class="t">${v.label}</div><div class="d">${v.d}</div></div>`).join("")}</div>
     <div class="kicker" style="margin-top:14px">Pick 2 traits</div>
     <div class="choice-grid" id="c-tr">${traitChips("ST")}</div>
-    <button class="btn" style="margin-top:16px" onclick="startCareer()">Begin at the academy →</button>`);
+    <button class="btn" style="margin-top:16px" onclick="startCareer()">Begin at the academy →</button>
+    ${duelCreate ? '<button class="btn alt" onclick="duelLobby(duelView)">Back to duel</button>' : ""}`);
 }
 function selOne(el){ [...el.parentNode.children].forEach(c=>c.classList.remove("sel")); el.classList.add("sel"); }
 function traitChips(pos){
@@ -779,6 +802,12 @@ function startCareer(){
   const traits=[...document.querySelectorAll("#c-tr .sel")].map(e=>e.dataset.k);
   if(traits.length<2){alert("Pick 2 traits!");return;}
   const avatar=window._av;
+  if(duelCreate && duelView){
+    duelCreate=false;
+    newGame(name,country,pos,traits,false,avatar,duelView);
+    showDuelTraining();
+    return;
+  }
   beforeReplacingCareer(()=>beginCareer(name,country,pos,traits,avatar));
 }
 function beginCareer(name,country,pos,traits,avatar){
@@ -794,7 +823,7 @@ function trainBtns(){
   const t={tec:"Technique",pac:"Pace",phy:"Physique",men:"Mentality"};
   return Object.entries(t).map(([k,v])=>`<button class="btn alt" onclick="setTrain('${k}')">${v}<span class="sub">Focus development on ${v.toLowerCase()}</span></button>`).join("");
 }
-function setTrain(k){ S.training=k; save(); go(); }
+function setTrain(k){ S.training=k; if(S.duel) S.phase="week"; save(); go(); }
 
 /* ---------- Main loop ---------- */
 function go(){
@@ -812,7 +841,7 @@ function go(){
 }
 function showEvent(ev){
   const vary=x=>typeof x==="function"?x(S):(Array.isArray(x)?pick(x):x);
-  const body=vary(ev.body), head=vary(ev.head);
+  const [body,head]=duelFlavor(()=>[vary(ev.body),vary(ev.head)]);
   card(`
     <div class="kicker">${ev.kicker}</div>
     <div class="headline">${head}</div>
@@ -825,15 +854,16 @@ function choose(id,i){
   const rel=(EV_REL[id]||{})[i]||{};
   S.fan=clamp((S.fan??50)+(rel.f||0),0,100); S.mgr=clamp((S.mgr??55)+(rel.m||0),0,100); S.team=clamp((S.team??50)+(rel.t||0),0,100);
   S.form=clamp(S.form,0,100);S.morale=clamp(S.morale,0,100);S.rep=clamp(S.rep,0,100);
+  if(S.duel) S.phase="playAfterChoice";
   save();
-  const out=typeof c.out==="function"?c.out(S):(Array.isArray(c.out)?pick(c.out):c.out);
+  const out=duelFlavor(()=>typeof c.out==="function"?c.out(S):(Array.isArray(c.out)?pick(c.out):c.out));
   card(`<div class="kicker">${ev.kicker}</div><p>${out}</p><button class="btn" onclick="playWeek()">Continue →</button>`);
 }
 function playWeek(){
-  const r=simWeek(); S.week++; save();
+  const r=simWeek(); S.week++; if(S.duel) S.phase="week"; save();
   if(r.injured){
     card(`<div class="kicker">Medical room</div><h2>Sidelined 🤕</h2>
-      <p>${pick(INJ_OPEN)} The team ${pick(INJ_TEAM)}. ${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
+      <p>${duelFlavor(()=>pick(INJ_OPEN)+" The team "+pick(INJ_TEAM))}. ${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
       <button class="btn" onclick="go()">Continue →</button>`);
     return;
   }
@@ -848,7 +878,7 @@ function playWeek(){
   if(r.intl)lines.push(`🌍 International duty: +${r.intl.caps} cap${r.intl.goals?", scored for your country!":""}`);
   if(r.injuredNow)lines.push(`🤕 Picked up a knock — out ${S.injury} week${S.injury>1?"s":""}`);
   if(r.derby)lines.push(`🔥 Derby week delivered`);
-  if(!lines.length)lines.push(pick(QUIET_LINES));
+  if(!lines.length)lines.push(duelFlavor(()=>pick(QUIET_LINES)));
   card(`
     <div class="kicker">Match block ${S.week}/${WEEKS} · ${r.apps} games</div>
     <div class="score"><span class="team">${S.club.name}</span><span class="rating-badge" style="background:${rc}">${r.avg.toFixed(1)}</span><span class="team">avg rating</span></div>
@@ -862,7 +892,14 @@ function playWeek(){
 
 /* ---------- Season end / transfers / retirement ---------- */
 function showSeasonEnd(){
-  const res=seasonEnd(); save();
+  const res=seasonEnd();
+  if(S.duel){
+    S.duelReview=res;
+    const d=S.duel, r=duelRead(d);
+    r.own=duelSnapshot(false);
+    duelWrite(d,r);
+  }
+  save();
   adBreak(()=>{});
   window._lastRes=res;
   renderReview(res);
@@ -889,12 +926,14 @@ function renderReview(res){
   } else {
     next=`<button class="btn" onclick="staySeason()">Next season →</button>`;
   }
-  if(S.age>=33) next+=`<button class="btn alt" onclick="retire()" style="border-color:var(--red)">🏁 Retire<span class="sub">Hang up the boots</span></button>`;
+  if(S.age>=33 && !duelSprintDone()) next+=`<button class="btn alt" onclick="retire()" style="border-color:var(--red)">🏁 Retire<span class="sub">Hang up the boots</span></button>`;
+  if(duelSprintDone()) next='<button class="btn gold" onclick="duelEnd()">Finish 3-Season Sprint</button>';
   window._ssnShare=`Wonderkid S${S.season} (age ${S.age}): ${res.goals}⚽ ${res.assists}🅰 · ${res.avg.toFixed(2)} avg · ${ord(res.pos)} with ${S.club.name}${res.trophy?" 🏆":""}${res.awards.length?" 🎖":""} — wonderkidgame.com`;
   card(`<div class="kicker">Season ${S.season} complete · Age ${S.age}</div><h2>Season Review</h2>${rows}
     ${res.bdoBoard?`<button class="btn" style="background:var(--gold);color:#171310" onclick="showCeremony(window._lastRes)">🏆 Ballon d'Or ceremony<span class="sub" style="color:#5a4a1a">World ranking: #${res.bdoRank} — see who took it</span></button>`:""}
     <button class="btn alt" onclick="shareTxt(window._ssnShare)">📋 Share season</button>${next}`);
 }
+function duelSprintDone(){return S?.duel?.length==="sprint" && S.car.seasons.length>=3;}
 function showScout(i){
   const o=window._offers[i]; const fee=transferFee();
   const region=o.tier===4?(T4_INFO[o.club.name]||"Europe"):"Albion";
@@ -936,6 +975,7 @@ function acceptOffer(i){
   ]);
   S.fan=ri(rec.f[0],rec.f[1]); S.mgr=ri(rec.m[0],rec.m[1]); S.team=ri(rec.t[0],rec.t[1]);
   window._recLine=rec.line;
+  if(S.duel){delete S.duelReview; S.phase="afterMove";}
   ageUp();
   const DEAL_LINES=[
     s=>`The announcement video features you doing keepy-uppies in the new shirt. Take 14 was the good one.`,
@@ -946,7 +986,7 @@ function acceptOffer(i){
     s=>`The club unveils you at half-time. Half the crowd cheers. The other half is in the pie queue. You'll win them over.`
   ];
   card(`<div class="kicker">Transfer news</div><h2>DONE DEAL ✍️</h2>
-   <p>"${S.name} completes move to ${S.club.name}" — ${pick(DEAL_LINES)(S)}</p>
+   <p>"${S.name} completes move to ${S.club.name}" — ${duelFlavor(()=>pick(DEAL_LINES)(S))}</p>
    <div class="srow" style="margin-top:8px"><span>Transfer fee</span><b class="money">${fmtM(window._lastFee)}</b></div>
    <p style="margin-top:8px">${window._lastFee>=100000000?"A world-record package. Absolutely no pressure then.":window._lastFee>=30000000?"Big money. The fans will expect goals and miracles, in that order.":"A tidy bit of business. Time to make it look like a bargain."}</p>
    <p style="margin-top:8px">${window._recLine||"New league. New teammates who don't pass to you yet."}</p>
@@ -962,17 +1002,18 @@ function staySeason(){
   if(S.flags.promo&&S.tier<4){S.tier++; S.club.tier=S.tier; S.flags.justPromo=true;} // promoted with your club
   else if(S.flags.releg&&S.tier>0){S.tier--; S.club.tier=S.tier; S.flags.justReleg=true;} // down you go
   S.flags.promo=false; S.flags.releg=false;
+  if(S.duel){delete S.duelReview; S.phase="afterMove";}
   ageUp();
   if(wcDue()&&wcEligible()){wcIntro();return;}
   if(wcDue()){wcSofa();return;}
   preSeason();
 }
 function preSeason(){
-  const promo=S.flags.justPromo, releg=S.flags.justReleg; S.flags.justPromo=false; S.flags.justReleg=false; save();
+  const promo=S.flags.justPromo, releg=S.flags.justReleg; S.flags.justPromo=false; S.flags.justReleg=false; if(S.duel) S.phase="training"; save();
   card(`<div class="kicker">Season ${S.season} · Age ${S.age}</div><h2>${promo?"PROMOTED! 🎉":releg?"Relegated. 😔":"Pre-season begins."}</h2>
    ${promo?`<p><b>${S.club.name} are going up.</b> Welcome to the ${leagueName(S.tier)} — bigger grounds, sharper defenders, better wages. The open-top bus parade lasted four hours.</p>`:""}
    ${releg?`<p><b>${S.club.name} are going down.</b> Welcome to the ${leagueName(S.tier)} — smaller crowds, angrier phone-ins, and a dressing room that needs dragging back up. Loyalty now would make you a legend. Just saying.</p>`:""}
-   <p>${pick(PRESEASON_LINES)}</p>
+   <p>${duelFlavor(()=>pick(PRESEASON_LINES))}</p>
    <p style="margin-top:8px">Training focus this season:</p>${trainBtns()}`);
 }
 function forceRetire(){
@@ -981,6 +1022,7 @@ function forceRetire(){
     <button class="btn" onclick="retire()">Announce retirement 🏁</button>`);
 }
 function retire(){
+  if(S.duel){duelEnd();return;}
   const l=legacy(); const c=S.car; const pname=S.name; const wasDaily=S.daily; const ppos=S.pos; const pav=S.av;
   adBreak(()=>{});
   const seasons=c.seasons.length;
@@ -1138,12 +1180,13 @@ function wcFinish(){
   if(w.goals>=7){out.gb=true; S.car.wc.gb++; S.car.awards.push("World Cup Golden Boot"); ach("wcboot");}
   if(avg>=8.0&&w.n>=7){out.gball=true; S.car.wc.gball++; S.car.awards.push("World Cup Golden Ball");}
   if(!w.champ&&w.n>=6)S.rep=clamp(S.rep+6,0,100);
-  S.wc=null; save();
+  S.wc=null; if(S.duel) S.phase="beforeTraining"; save();
   return out;
 }
 function wcSofa(){
+  duelCheckpoint("beforeTraining");
   card(`<div class="kicker">🌍 World Cup summer</div><h2>You watch it from the sofa.</h2>
-   <p>${pick(["No call-up this time. You mute the group chat when the squad drops.","The pundits list players 'unlucky to miss out'. Your name isn't even in that list. Noted.","You do the sticker album anyway. It stings a little.","Your barber asks if you're 'resting' this summer. You change barbers."])}</p>
+   <p>${duelFlavor(()=>pick(["No call-up this time. You mute the group chat when the squad drops.","The pundits list players 'unlucky to miss out'. Your name isn't even in that list. Noted.","You do the sticker album anyway. It stings a little.","Your barber asks if you're 'resting' this summer. You change barbers."]))}</p>
    <p style="margin-top:8px">Motivation: acquired. In four years, that's you.</p>
    <button class="btn" onclick="preSeason()">Back to work →</button>`);
 }
@@ -1151,15 +1194,15 @@ function wcIntro(){
   wcStart();
   card(`<div class="kicker">🌍 WORLD CUP · Age ${S.age}</div>
    <h2>The call comes. You're going to the World Cup.</h2>
-   <p>${pick(["Your whole street hangs flags out. Including the neighbour who once reported your ball over his fence.","Your mum answers the phone and screams for a full minute before you can speak.","The letter has a crest on it. You read it eleven times.","Squad announcement live on TV — your name, your face, your childhood photo somehow."])} ${S.country} expects.</p>
+   <p>${duelFlavor(()=>pick(["Your whole street hangs flags out. Including the neighbour who once reported your ball over his fence.","Your mum answers the phone and screams for a full minute before you can speak.","The letter has a crest on it. You read it eleven times.","Squad announcement live on TV — your name, your face, your childhood photo somehow."]))} ${S.country} expects.</p>
    <button class="btn" onclick="wcMatch()">${WC_STAGES[0]} →</button>`);
 }
 function wcMatch(){
   const m=wcPlayMatch(); const w=S.wc;
   const rc=m.r>=7.5?"var(--gold)":m.r>=6.5?"#9fd4ef":"#f2a08d";
   const lines=[];
-  if(m.g>0)lines.push(`⚽ You scored${m.g>1?" twice":""}! ${pick(["The commentator does the full scream.","Somewhere your first coach nods slowly.","The pub back home erupts."])}`);
-  if(m.win&&m.idx>=3)lines.push(`🎉 ${pick(["Through! The dressing room is carnage.","You survive. The nation breathes.","Extra-time legs, but you're through."])}`);
+  if(m.g>0)lines.push(`⚽ You scored${m.g>1?" twice":""}! ${duelFlavor(()=>pick(["The commentator does the full scream.","Somewhere your first coach nods slowly.","The pub back home erupts."]))}`);
+  if(m.win&&m.idx>=3)lines.push(`🎉 ${duelFlavor(()=>pick(["Through! The dressing room is carnage.","You survive. The nation breathes.","Extra-time legs, but you're through."]))}`);
   if(!m.win)lines.push(m.idx<3?`😬 A setback in the group.`:`💔 It ends here.`);
   let next;
   if(w.out) next=`<button class="btn alt" onclick="wcSummary()">Head home 😔</button>`;
@@ -1495,7 +1538,8 @@ window.wk={
 
 /* ---------------- BOOT ---------------- */
 initTheme();
-screenStart();
+if(!duelFromLink()) screenStart();
+window.addEventListener("hashchange",duelFromLink);
 </script>
 </body>
 </html>
