@@ -174,6 +174,8 @@
     <div class="track"><div class="fill" id="cb-fill" style="width:0%; background:repeating-linear-gradient(45deg,var(--pink) 0 10px,var(--orange) 10px 20px);"></div></div>
   </div>
 </div>
+<script src="daily-clock.js"></script>
+<script src="daily-saves.js"></script>
 <script src="career-duel.js"></script>
 <script>
 /* ============================================================
@@ -284,7 +286,7 @@ function potRoll(){
   const r=RNG();
   return Math.min(100,Math.round(81+8*r+13*Math.pow(r,5)));
 }
-function newGame(name,country,pos,traits,daily,av,duel=null){
+function newGame(name,country,pos,traits,daily,av,duel=null,day=daily?dailyUtcKey():null){
   S = {
     name, country, pos, traits,
     age:16, season:1, week:0,
@@ -295,10 +297,10 @@ function newGame(name,country,pos,traits,daily,av,duel=null){
     training:"tec", injury:0, contractYears:2,
     ssn:{apps:0,goals:0,assists:0,rsum:0,motm:0,x1:0,x2:0,tp:0,gp:0,rivalEdge:0},
     car:{apps:0,goals:0,assists:0,caps:0,intGoals:0,earnings:0,trophies:[],awards:[],clubs:[],ballonDor:0,seasons:[]},
-    flags:{}, pendingEvent:null, phase:duel ? "training" : "week",
+    flags:{}, pendingEvent:null, phase:duel || daily ? "training" : "week",
     ...(duel ? {duel} : {}),
-    rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((dailySeed()^0x1F123BB5)|0) : null,
-    daily: daily ? dailyKey() : null
+    rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((Number(day.replace(/-/g,""))^0x1F123BB5)|0) : null,
+    daily: day
   };
   if(daily || duel?.mode==="same"){ // seeded modes can share an identical prospect
     S.name=pick(FIRST)+" "+pick(LAST); S.country=pick(COUNTRIES);
@@ -338,14 +340,34 @@ function save(){
     duelWrite(d,{...r,save:S});
     return;
   }
-  try{localStorage.setItem("wonderkid_save",JSON.stringify(S));}catch(e){}
+  if(S?.daily){writeDailySave(S);return;}
+  try{localStorage.setItem(REGULAR_SAVE_KEY,JSON.stringify(S));}catch(e){}
 }
-function load(){ try{const d=localStorage.getItem("wonderkid_save"); if(d){S=JSON.parse(d); if(S.fan===undefined){S.fan=50;S.mgr=55;S.team=50;} return true;}}catch(e){} return false; }
-function wipe(){ try{localStorage.removeItem("wonderkid_save");}catch(e){} }
+function readRegularSlot(){
+  try{return JSON.parse(localStorage.getItem(REGULAR_SAVE_KEY));}catch{return null;}
+}
+function load(){
+  migrateDailySave();
+  const run=readRegularSlot();
+  if(!run || run.daily || !run.club || !run.car || !run.attrs)return false;
+  S=run;
+  if(S.fan===undefined){S.fan=50;S.mgr=55;S.team=50;}
+  return true;
+}
+function wipe(){
+  if(S?.daily){deleteDailySave(S);return;}
+  try{localStorage.removeItem(REGULAR_SAVE_KEY);}catch{}
+}
 function hasCareerSave(){
-  try{return !!localStorage.getItem("wonderkid_save");}catch(e){return false;}
+  const run=readRegularSlot();
+  return !!(run && !run.daily && run.club && run.car && run.attrs);
 }
 function beforeReplacingCareer(start){
+  migrateDailySave();
+  if(readRegularSlot()?.daily){
+    alert("Your old Daily Challenge couldn’t be moved to its own save. Free some browser storage before starting a regular career.");
+    return;
+  }
   if(!hasCareerSave()){start();return;}
   const dialog=document.createElement("dialog");
   dialog.className="sheet replace-save-dialog";
@@ -728,14 +750,20 @@ function hud(){
   $("cb-phase").textContent=(S.age<19?"Prospect":S.age<24?"Breakthrough":S.age<30?"PRIME":S.age<34?"Veteran":"Twilight")+" · age "+S.age;
 }
 function card(html){
-  const duelNav=S?.duel ? '<button class="btn alt" onclick="duelLobby(S.duel)">Career Duel hub</button>' : "";
+  const duelNav=S?.duel ? '<button class="btn alt" onclick="duelLobby(S.duel)">Career Duel hub</button>' :
+    S?.daily ? '<button class="btn alt" onclick="screenStart()">Back to main menu</button>' : "";
   stage.innerHTML=`<div class="card">${html}${duelNav}</div>`;
   hud();
 }
 
 /* ---------- Screens ---------- */
 function screenStart(){
-  const hasSave=hasCareerSave();
+  migrateDailySave();
+  const hasSave=hasCareerSave(), today=dailyUtcKey();
+  const currentDaily=readDailySave(today), olderDaily=listDailySaves(today);
+  const previous=olderDaily.find(slot=>!slot.endsWith(":legacy"));
+  const recovered=olderDaily.find(slot=>slot.endsWith(":legacy"));
+  const legacy=readRegularSlot()?.daily;
   duelCreate=false; S=null; hud();
   stage.innerHTML=`
    <div class="poster-art"><svg viewBox="0 0 240 122" xmlns="http://www.w3.org/2000/svg">
@@ -751,14 +779,18 @@ function screenStart(){
    </svg></div>
    <div class="logo"><img src="logo.png" alt="" class="logomark" onerror="this.style.display='none'">WONDER<span>KID</span></div>
    <div class="tag">A football life · one decision at a time</div>
-   <div class="card">
+   <div class="card" data-game-menu>
     ${hasSave?`<button class="btn gold" onclick="load()&&go()">▶ Continue career</button>`:""}
     <button class="btn ${hasSave?"alt":""}" onclick="screenCreate()">+ New career<span class="sub">Auto-saves as you go — play in bursts or binge a whole life</span></button>
     <button class="btn alt" onclick="duelSetup()">🤝 Career Duel<span class="sub">Challenge a friend to two careers</span></button>
-    <button class="btn alt" onclick="startDaily()">📅 Daily Challenge<span class="sub">${dailyBestText()}</span></button>
+    <button class="btn alt" onclick="startDaily()">📅 ${currentDaily?"Continue Daily Challenge":"Daily Challenge"}<span class="sub">${dailyBestText(today)}</span><span class="sub" role="timer" data-daily-countdown></span></button>
+    ${previous?`<button class="btn alt" onclick="resumeDaily('${previous}')">Resume previous Daily<span class="sub">${previous}</span></button>`:""}
+    ${recovered?`<button class="btn alt" onclick="resumeDaily('${recovered}')">Resume recovered Daily<span class="sub">${recovered.slice(0,10)}</span></button>`:""}
+    ${legacy?`<button class="btn alt" onclick="resumeDaily('legacy')">Resume old Daily save</button>`:""}
     <button class="btn alt" onclick="showAchievements()">🏅 Achievements<span class="sub">${achCount()} unlocked — they survive retirement</span></button>
     <button class="btn alt" onclick="showHall()">🏛 Hall of Fame<span class="sub">${hofAll().length?hofAll().length+" legend"+(hofAll().length>1?"s":"")+" immortalised":"Your retired careers live here"}</span></button>
    </div>`;
+  refreshDailyClock();
 }
 function screenCreate(){
   const name=pick(FIRST)+" "+pick(LAST);
@@ -823,7 +855,7 @@ function trainBtns(){
   const t={tec:"Technique",pac:"Pace",phy:"Physique",men:"Mentality"};
   return Object.entries(t).map(([k,v])=>`<button class="btn alt" onclick="setTrain('${k}')">${v}<span class="sub">Focus development on ${v.toLowerCase()}</span></button>`).join("");
 }
-function setTrain(k){ S.training=k; if(S.duel) S.phase="week"; save(); go(); }
+function setTrain(k){ S.training=k; if(S.duel || S.daily) S.phase="week"; save(); go(); }
 
 /* ---------- Main loop ---------- */
 function go(){
@@ -854,13 +886,13 @@ function choose(id,i){
   const rel=(EV_REL[id]||{})[i]||{};
   S.fan=clamp((S.fan??50)+(rel.f||0),0,100); S.mgr=clamp((S.mgr??55)+(rel.m||0),0,100); S.team=clamp((S.team??50)+(rel.t||0),0,100);
   S.form=clamp(S.form,0,100);S.morale=clamp(S.morale,0,100);S.rep=clamp(S.rep,0,100);
-  if(S.duel) S.phase="playAfterChoice";
+  if(S.duel || S.daily) S.phase="playAfterChoice";
   save();
   const out=duelFlavor(()=>typeof c.out==="function"?c.out(S):(Array.isArray(c.out)?pick(c.out):c.out));
   card(`<div class="kicker">${ev.kicker}</div><p>${out}</p><button class="btn" onclick="playWeek()">Continue →</button>`);
 }
 function playWeek(){
-  const r=simWeek(); S.week++; if(S.duel) S.phase="week"; save();
+  const r=simWeek(); S.week++; if(S.duel || S.daily) S.phase="week"; save();
   if(r.injured){
     card(`<div class="kicker">Medical room</div><h2>Sidelined 🤕</h2>
       <p>${duelFlavor(()=>pick(INJ_OPEN)+" The team "+pick(INJ_TEAM))}. ${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
@@ -893,6 +925,7 @@ function playWeek(){
 /* ---------- Season end / transfers / retirement ---------- */
 function showSeasonEnd(){
   const res=seasonEnd();
+  if(S.daily) S.dailyReview=res;
   if(S.duel){
     S.duelReview=res;
     const d=S.duel, r=duelRead(d);
@@ -975,7 +1008,7 @@ function acceptOffer(i){
   ]);
   S.fan=ri(rec.f[0],rec.f[1]); S.mgr=ri(rec.m[0],rec.m[1]); S.team=ri(rec.t[0],rec.t[1]);
   window._recLine=rec.line;
-  if(S.duel){delete S.duelReview; S.phase="afterMove";}
+  if(S.duel || S.daily){delete S.duelReview; delete S.dailyReview; S.phase="afterMove";}
   ageUp();
   const DEAL_LINES=[
     s=>`The announcement video features you doing keepy-uppies in the new shirt. Take 14 was the good one.`,
@@ -1002,14 +1035,14 @@ function staySeason(){
   if(S.flags.promo&&S.tier<4){S.tier++; S.club.tier=S.tier; S.flags.justPromo=true;} // promoted with your club
   else if(S.flags.releg&&S.tier>0){S.tier--; S.club.tier=S.tier; S.flags.justReleg=true;} // down you go
   S.flags.promo=false; S.flags.releg=false;
-  if(S.duel){delete S.duelReview; S.phase="afterMove";}
+  if(S.duel || S.daily){delete S.duelReview; delete S.dailyReview; S.phase="afterMove";}
   ageUp();
   if(wcDue()&&wcEligible()){wcIntro();return;}
   if(wcDue()){wcSofa();return;}
   preSeason();
 }
 function preSeason(){
-  const promo=S.flags.justPromo, releg=S.flags.justReleg; S.flags.justPromo=false; S.flags.justReleg=false; if(S.duel) S.phase="training"; save();
+  const promo=S.flags.justPromo, releg=S.flags.justReleg; S.flags.justPromo=false; S.flags.justReleg=false; if(S.duel || S.daily) S.phase="training"; save();
   card(`<div class="kicker">Season ${S.season} · Age ${S.age}</div><h2>${promo?"PROMOTED! 🎉":releg?"Relegated. 😔":"Pre-season begins."}</h2>
    ${promo?`<p><b>${S.club.name} are going up.</b> Welcome to the ${leagueName(S.tier)} — bigger grounds, sharper defenders, better wages. The open-top bus parade lasted four hours.</p>`:""}
    ${releg?`<p><b>${S.club.name} are going down.</b> Welcome to the ${leagueName(S.tier)} — smaller crowds, angrier phone-ins, and a dressing room that needs dragging back up. Loyalty now would make you a legend. Just saying.</p>`:""}
@@ -1040,7 +1073,7 @@ function retire(){
   const bd=c.ballonDor?`<div class="srow"><span>🏆 Ballon d'Or</span><b class="trophy">×${c.ballonDor}</b></div>`:"";
   window._carShare=`Wonderkid — ${pname}: ${l.grade} (${l.pts.toLocaleString()} legacy pts) · ${c.goals} goals · ${c.trophies.length} trophies${c.ballonDor?` · ${c.ballonDor}× Ballon d'Or`:""}${(c.wc&&c.wc.titles)?" · WORLD CUP WINNER 🌍":""} ⚽ wonderkidgame.com`;
   window._dailyShare=`Wonderkid Daily ${wasDaily} — ${l.pts.toLocaleString()} legacy pts (${l.grade}). Can you beat me? ⚽ wonderkidgame.com`;
-  const shareBtn=(wasDaily?`<button class="btn" style="background:var(--blue);margin-top:14px" onclick="shareTxt(window._dailyShare)">📋 Share today's result</button>`:"")+
+  const shareBtn=(wasDaily?`<button class="btn" style="background:var(--blue);margin-top:14px" onclick="shareTxt(window._dailyShare)">📋 Share Daily result</button>`:"")+
     `<button class="btn" style="background:var(--blue);margin-top:${wasDaily?"10px":"14px"}" onclick="shareTxt(window._carShare)">📋 Share career</button>`;
   card(`
     <div class="kicker">Career over · ${seasons} seasons</div>
@@ -1087,24 +1120,60 @@ function toggleTheme(){setTheme(!document.body.classList.contains("dark"));}
 function initTheme(){try{if(localStorage.getItem("wk_theme")==="dark")setTheme(true);}catch(e){}}
 
 /* ---------------- DAILY CHALLENGE ---------------- */
-function dailyKey(){const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function dailySeed(){return parseInt(dailyKey().replace(/-/g,""),10);}
-function dailyBestText(){
-  try{const b=+localStorage.getItem("wk_daily_"+dailyKey());
-    if(b) return "Today's best: "+b.toLocaleString()+" pts — beat it";
-  }catch(e){}
-  return "Same career for everyone, once a day";
+function dailyBestText(today){
+  try{
+    const best=+localStorage.getItem("wk_daily_"+today);
+    if(best)return "Today’s best: "+best.toLocaleString()+" pts";
+  }catch{}
+  return "Same prospect worldwide · resets at 00:00 UTC";
 }
 function startDaily(){
-  beforeReplacingCareer(beginDaily);
+  migrateDailySave();
+  const today=dailyUtcKey();
+  if(readDailySave(today))return resumeDaily(today);
+  const legacy=readRegularSlot();
+  if(legacy?.daily===today)return resumeDaily("legacy");
+  newGame("","","ST",[],true,null,null,today);
+  showDailyTraining();
 }
-function beginDaily(){
-  newGame("","","ST",[],true);
-  card(`<div class="kicker">Daily Challenge · ${S.daily}</div>
-   <h2>Today's prospect: ${S.name}</h2>
+function showDailyTraining(){
+  card(`<div class="kicker">Daily Challenge · ${S.daily} UTC</div>
+   <h2>${S.name} at ${S.club.name}</h2>
    <p>${POSITIONS[S.pos].label} from ${S.country}. Traits: ${S.traits.map(t=>TRAITS[t].t).join(" + ")}.</p>
-   <p style="margin-top:8px">Everyone in the world gets this exact player today. Same club, same events, same luck — your decisions are the only difference. Score it.</p>
+   <p style="margin-top:8px">This run is saved separately and keeps its challenge date after midnight.</p>
    <p style="margin-top:8px">Training focus:</p>${trainBtns()}`);
+}
+function resumeDaily(slot){
+  if(slot==="legacy"){
+    const old=readRegularSlot();
+    migrateDailySave();
+    if(readRegularSlot()?.daily){
+      alert("This old Daily save couldn’t be separated safely. Your progress has been kept.");
+      screenStart();return;
+    }
+    if(!old?.daily){screenStart();return;}
+    const recovered=readDailySave(old.daily+":legacy");
+    S=recovered && recovered.name===old.name && recovered.rngState===old.rngState ? recovered : readDailySave(old.daily);
+  }else S=readDailySave(slot);
+  if(!S?.daily){screenStart();return;}
+  if(S.fan===undefined){S.fan=50;S.mgr=55;S.team=50;}
+  if(S.dailyReview){window._lastRes=S.dailyReview;renderReview(S.dailyReview);return;}
+  if(S.phase==="training" || (S.season===1 && S.week===0 && !S.pendingEvent && S.phase==="week")){showDailyTraining();return;}
+  if(S.pendingEvent){showEvent(EVENTS.find(e=>e.id===S.pendingEvent));return;}
+  if(!S.wc && S.phase==="afterMove"){afterMove();return;}
+  if(!S.wc && S.phase==="beforeTraining"){preSeason();return;}
+  // Older releases saved season results, but not their review screen.
+  if(!S.wc && S.week>=WEEKS && S.car.seasons.at(-1)?.season===S.season){
+    card(`<div class="kicker">Daily Challenge · ${S.daily} UTC</div><h2>Season ${S.season} complete</h2>
+      <p>Your recorded season is saved in your career history.</p>
+      <button class="btn" onclick="staySeason()">Next season →</button>
+      ${S.age>=33?'<button class="btn alt" onclick="retire()">Retire</button>':""}`);
+    return;
+  }
+  const action=S.wc ? (S.wc.out || S.wc.champ ? "wcSummary()" : "wcMatch()") :
+    S.phase==="playAfterChoice" ? "playWeek()" : "go()";
+  card(`<div class="kicker">Daily Challenge · ${S.daily} UTC</div><h2>Season ${S.season} · ${S.club.name}</h2>
+    <button class="btn" onclick="${action}">Continue →</button>`);
 }
 function emojiGrid(c){
   // one square per season: ⬛ rough, 🟨 solid, 🟩 great, 🏆 champion
@@ -1180,7 +1249,7 @@ function wcFinish(){
   if(w.goals>=7){out.gb=true; S.car.wc.gb++; S.car.awards.push("World Cup Golden Boot"); ach("wcboot");}
   if(avg>=8.0&&w.n>=7){out.gball=true; S.car.wc.gball++; S.car.awards.push("World Cup Golden Ball");}
   if(!w.champ&&w.n>=6)S.rep=clamp(S.rep+6,0,100);
-  S.wc=null; if(S.duel) S.phase="beforeTraining"; save();
+  S.wc=null; if(S.duel || S.daily) S.phase="beforeTraining"; save();
   return out;
 }
 function wcSofa(){
@@ -1555,6 +1624,9 @@ function openGameEntry(){
 initTheme();
 if(!openGameEntry()) screenStart();
 window.addEventListener("hashchange",openGameEntry);
+window.addEventListener("wonderkid:daily-rollover",()=>{
+  if(stage.querySelector("[data-game-menu]") && !document.querySelector("dialog[open], .overlay"))screenStart();
+});
 </script>
 </body>
 </html>

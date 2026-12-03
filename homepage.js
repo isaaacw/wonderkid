@@ -13,7 +13,7 @@
   function showCareerState() {
     let save;
     try { save=JSON.parse(localStorage.getItem("wonderkid_save")); } catch {}
-    const returning=typeof save?.name==="string" && !!save?.club?.name && Number.isInteger(save?.season) && !!save.car && !!save.attrs;
+    const returning=!save?.daily && typeof save?.name==="string" && !!save?.club?.name && Number.isInteger(save?.season) && !!save.car && !!save.attrs;
     cta.href=returning ? "play.html#continue-career" : "play.html#new-career";
     label.textContent=returning ? "Continue career" : "Start your career";
     title.innerHTML=returning ? "Back to<br><span>the pitch.</span>" : "You’re 16.<br><span>Your coach<br>is waiting.</span>";

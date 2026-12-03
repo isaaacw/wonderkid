@@ -164,11 +164,11 @@ function duelEnd() {
   duelLobby(d);
 }
 function duelCheckpoint(phase) {
-  if(S?.duel){ S.phase=phase; save(); }
+  if(S?.duel || S?.daily){ S.phase=phase; save(); }
 }
 // Screen copy must not change the simulation's random state when re-rendered.
 function duelFlavor(fn) {
-  if (!S?.duel) return fn();
+  if (!S?.duel && !S?.daily) return fn();
   const seed=S.rngState;
   try { return fn(); } finally { S.rngState=seed; }
 }
