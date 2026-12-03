@@ -121,7 +121,7 @@
     gameSizeObserver.observe(app);
     fit();
     // Keep game overlays visible when the page itself has been scrolled.
-    gameOverlayObserver = new MutationObserver(() => {
+    function keepOverlayVisible() {
       const overlay = doc.querySelector('dialog[open], .overlay .sheet');
       if (!overlay) return;
       requestAnimationFrame(() => {
@@ -135,19 +135,24 @@
           window.scrollBy(0, top - Math.max(8, (viewHeight - bounds.height) / 2));
         }
       });
-    });
+    }
+    gameOverlayObserver = new MutationObserver(keepOverlayVisible);
     gameOverlayObserver.observe(doc.body, {
       childList: true, subtree: true, attributes: true, attributeFilter: ['open']
     });
+    keepOverlayVisible();
   }
-  function showDuelLink() {
-    if (!location.hash.startsWith('#duel=')) return;
-    const target = 'wonderkid.html' + location.hash;
+  function showGameEntry() {
+    const hash = location.hash;
+    const shortcut = /^#(?:new-career|continue-career|daily-challenge|career-duel|hall-of-fame|achievements)$/.test(hash);
+    if (!shortcut && !hash.startsWith('#duel=')) return;
+    const target = 'wonderkid.html' + hash;
     if (gameFrame.getAttribute('src') !== target) gameFrame.src = target;
+    if (shortcut) history.replaceState(null, '', location.pathname + location.search);
   }
   gameFrame.addEventListener('load', fitGameToContent);
-  window.addEventListener('hashchange', showDuelLink);
-  showDuelLink();
+  window.addEventListener('hashchange', showGameEntry);
+  showGameEntry();
   fitGameToContent();
 </script>
 </body>
