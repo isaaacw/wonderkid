@@ -1,0 +1,17 @@
+#cup-penalty .kick-field{overflow:hidden;border:var(--line);border-radius:10px;margin:4px 0 12px;background:#608957}
+#cup-penalty .kick-score{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center;text-align:center;color:#fff5df;background:#24201d;padding:5px 6px;font-size:.76rem;font-weight:800}
+#cup-penalty .kick-score b{color:#24201d;background:#f7dfad;border-radius:4px;padding:1px 6px;white-space:nowrap}
+#cup-penalty svg{display:block;width:100%;height:auto}
+#cup-penalty .spot{fill:#ffffff14;stroke:#fffaf0;stroke-width:2;stroke-dasharray:4 4;opacity:.65}
+#cup-penalty .spot.target{fill:#ffd27566;stroke:#ffd275;stroke-width:4;stroke-dasharray:none;opacity:1}
+#cup-penalty .kick-aims,#cup-penalty .kick-controls{display:grid;gap:7px}
+#cup-penalty .kick-aims{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 10px}
+#cup-penalty .kick-controls{grid-template-columns:1.2fr 1fr}
+#cup-penalty .kick-aims .btn,#cup-penalty .kick-controls .btn{margin:0;min-height:46px;padding:8px 4px;text-align:center}
+#cup-penalty .kick-aims .btn[aria-pressed=true]{background:var(--gold);color:#171310}
+#cup-penalty .kick-label{display:block;font-size:.82rem;font-weight:800;margin-bottom:3px}
+#cup-penalty .kick-meter{position:relative;border:var(--line);height:20px;border-radius:6px;margin-bottom:8px;overflow:hidden;background:linear-gradient(90deg,#f5e8d0 0 75%,#f5c0b5 100%)}
+#cup-penalty .kick-zone,#cup-penalty .kick-needle{position:absolute;top:0;bottom:0}
+#cup-penalty .kick-zone{background:#81ad78;border-inline:1px solid #356848}
+#cup-penalty .kick-needle{width:5px;background:#171310;border-radius:2px;transform:translateX(-50%)}
+#cup-penalty .kick-help{margin-top:8px;min-height:1.4em;font-size:.78rem}

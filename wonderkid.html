@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Wonderkid — A Football Life</title>
 <link rel="icon" type="image/png" href="logo.png">
+<link rel="stylesheet" href="cup-penalty.css">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NDSWDGZ3Z3"></script>
 <script>
@@ -177,6 +178,7 @@
 <script src="daily-clock.js"></script>
 <script src="daily-saves.js"></script>
 <script src="career-duel.js"></script>
+<script src="cup-penalty.js"></script>
 <script>
 /* ============================================================
    WONDERKID — A Football Life
@@ -572,7 +574,8 @@ function simWeek(){
     if(dcSched[C.dc.r]===blk){
       const p=clamp([0.62,0.55,0.5,0.45,0.42][C.dc.r]+(avg-6.5)*0.08+(S.club.str-LEAGUES[S.tier].avg)*0.045,0.05,0.92);
       const cupName=cupTitle();
-      if(RNG()<p){C.dc.r++; cupNotes.push(`🏆 ${cupName} ${dcLbl[C.dc.r-1]}: through!${C.dc.r===5?" CUP WINNERS!":""}`);}
+      if(maybeQueueCupPenalty(cupName,p,apps)){ /* resolve after the match block is saved */ }
+      else if(RNG()<p){C.dc.r++; cupNotes.push(`🏆 ${cupName} ${dcLbl[C.dc.r-1]}: through!${C.dc.r===5?" CUP WINNERS!":""}`);}
       else{C.dc.out=true; cupNotes.push(`🏆 ${cupName}: out at ${dcLbl[C.dc.r]}.`);}
     }
   }
@@ -861,6 +864,7 @@ function setTrain(k){ S.training=k; if(S.duel || S.daily) S.phase="week"; save()
 function go(){
   hud();
   if(!S){screenStart();return;}
+  if(S.pendingCupPenalty){showCupPenalty();return;}
   if(S.wc){card(`<div class="kicker">🌍 World Cup</div><h2>Tournament in progress.</h2><p>The squad hotel is quiet. The next game isn't.</p><button class="btn" onclick="wcMatch()">Next match →</button>`);return;}
   if(S.pendingEvent){showEvent(EVENTS.find(e=>e.id===S.pendingEvent));return;}
   if(S.week>=WEEKS){showSeasonEnd();return;}
@@ -892,7 +896,14 @@ function choose(id,i){
   card(`<div class="kicker">${ev.kicker}</div><p>${out}</p><button class="btn" onclick="playWeek()">Continue →</button>`);
 }
 function playWeek(){
-  const r=simWeek(); S.week++; if(S.duel || S.daily) S.phase="week"; save();
+  const r=simWeek(); S.week++;
+  if(S.duel || S.daily) S.phase="week";
+  if(S.pendingCupPenalty)S.pendingCupPenalty.block=r;
+  save();
+  if(S.pendingCupPenalty){showCupPenalty();return;}
+  renderMatchBlock(r);
+}
+function renderMatchBlock(r){
   if(r.injured){
     card(`<div class="kicker">Medical room</div><h2>Sidelined 🤕</h2>
       <p>${duelFlavor(()=>pick(INJ_OPEN)+" The team "+pick(INJ_TEAM))}. ${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
