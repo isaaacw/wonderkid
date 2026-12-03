@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play Wonderkid — A Football Life</title>
-<meta name="description" content="Play Wonderkid free in your browser. A football career sim where every decision counts.">
+<meta name="description" content="Play Wonderkid free in your browser. Learn how to start a career or try the Daily Challenge with quick-start guides in English and Brazilian Portuguese.">
 <link rel="icon" type="image/png" href="logo.png">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NDSWDGZ3Z3"></script>
@@ -18,29 +18,79 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1394458472382402" crossorigin="anonymous"></script>
 
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@600;800&display=swap');
-  :root{--bg:#f6eedd; --ink:#171310; --pink:#ef5da8; --orange:#f4802a; --gold:#f5c211; --blue:#3aa3dc; --green:#2f9e44;}
-  *{box-sizing:border-box; margin:0; padding:0;}
-  html,body{height:100%;}
-  body{background:var(--bg); font-family:'Archivo',Helvetica,Arial,sans-serif; display:flex; flex-direction:column;}
-  header{height:54px; display:flex; align-items:center; justify-content:space-between; padding:8px 16px 0;
-    border-bottom:2.5px solid var(--ink);
-    background:linear-gradient(90deg,var(--pink) 0 20%,var(--orange) 20% 40%,var(--gold) 40% 60%,var(--blue) 60% 80%,var(--green) 80% 100%) top/100% 8px no-repeat, #fffcf2;}
-  header a{font-family:'Archivo Black','Arial Black',Arial,sans-serif; font-size:18px; color:var(--ink); text-decoration:none;}
-  header a span{color:var(--pink);}
-  header .back{font-family:'Archivo',Arial,sans-serif; font-weight:800; font-size:13px;}
-  #game{flex:1; width:100%; border:none; display:block;}
-  .adbar{min-height:60px; border-top:2.5px solid var(--ink); background:#fffcf2; display:flex; align-items:center;
-    justify-content:center; color:#c9bda3; font-weight:700; font-size:11px; letter-spacing:.1em;}
+  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap');
+  :root{--bg:#f6eedd;--card:#fffcf2;--ink:#171310;--pink:#ef5da8;--gold:#f5c211;--line:2.5px solid var(--ink);--display:'Archivo Black','Arial Black',Arial,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 Archivo,Helvetica,Arial,sans-serif}
+  a{color:inherit;text-underline-offset:.2em}
+  a:focus-visible{outline:3px solid #155e94;outline-offset:3px}
+  header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 20px;padding:12px clamp(12px,4vw,32px) 5px;border-bottom:var(--line);
+    background:linear-gradient(90deg,var(--pink) 0 20%,#f4802a 20% 40%,var(--gold) 40% 60%,#3aa6dc 60% 80%,#2f9e44 80%) top/100% 6px no-repeat,var(--card)}
+  .brand{display:inline-flex;min-height:44px;align-items:center;gap:8px;text-decoration:none;font:18px var(--display)}
+  .brand img{width:30px;height:30px;border-radius:50%;border:2px solid var(--ink)}
+  .brand b{font-weight:normal}
+  .brand b span{color:#9d285f}
+  .guide-nav{display:flex;flex-wrap:wrap;column-gap:18px;font-size:.875rem;font-weight:800}
+  .guide-nav a,.guide-links a{display:inline-flex;min-height:44px;align-items:center}
+  #game{display:block;width:100%;border:0;height:max(460px,calc(100vh - 64px));height:max(460px,calc(100svh - 64px))}
+  .guides{width:min(740px,100%);margin:auto;padding:24px 16px 36px;display:grid;gap:22px}
+  .guide{scroll-margin-top:12px;background:var(--card);border:var(--line);border-radius:14px;padding:clamp(16px,4vw,28px);box-shadow:4px 4px 0 var(--ink)}
+  .guide h1,.guide h2{font:clamp(1.35rem,5vw,1.8rem)/1.2 var(--display);margin:0 0 10px}
+  .guide p{margin:0 0 12px}
+  .guide ol{padding-left:1.4rem;margin:0 0 14px}
+  .guide li+li{margin-top:8px}
+  .note{padding:9px 12px;background:#fff3c8;border-left:4px solid var(--gold)}
+  .guide-links{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:.925rem;font-weight:800}
+  footer{text-align:center;padding:0 16px 22px;font-size:.875rem}
+  @media(max-width:480px){
+    header{align-items:flex-start;flex-direction:column;row-gap:0}
+    #game{height:max(460px,calc(100vh - 108px));height:max(460px,calc(100svh - 108px))}
+  }
 </style>
 </head>
 <body>
 <header>
-  <a href="index.html" style="display:flex;align-items:center;gap:8px"><img src="logo.png" alt="" style="width:30px;height:30px;border-radius:50%;border:2px solid var(--ink)" onerror="this.style.display='none'">WONDER<span>KID</span></a>
-  <a class="back" href="index.html">← home</a>
+  <a class="brand" href="index.html" aria-label="Wonderkid home"><img src="logo.png" alt=""><b>WONDER<span>KID</span></b></a>
+  <nav class="guide-nav" aria-label="Playing guides">
+    <a href="#quick-start">Quick start</a>
+    <a href="#inicio-rapido" lang="pt-BR">Início rápido (PT-BR)</a>
+  </nav>
 </header>
-<iframe id="game" src="wonderkid.html" title="Wonderkid game"></iframe>
-<!-- AdSense slot: replace this div's contents with your ad unit code after approval -->
-<div class="adbar">AD SPACE</div>
+<main>
+  <iframe id="game" src="wonderkid.html" title="Wonderkid football career game"></iframe>
+  <div class="guides">
+    <section class="guide" id="quick-start" aria-labelledby="quick-start-heading">
+      <h1 id="quick-start-heading">Wonderkid quick start</h1>
+      <p>Start at 16 in a small club’s academy. You don’t control the matches: you make the decisions that shape your career.</p>
+      <ol>
+        <li><strong>Create your player.</strong> Choose <b>New career</b>, pick a position and two traits, then select <b>Begin at the academy</b>.</li>
+        <li><strong>Set your training focus.</strong> Pick Technique, Pace, Physique or Mentality. Play through the match blocks and decide how to handle injuries, transfer offers and the press.</li>
+        <li><strong>Compare legacy scores.</strong> Try the <b>Daily Challenge</b>, then share your final score when you retire.</li>
+      </ol>
+      <p class="note"><strong>Save tip:</strong> The game autosaves in this browser. New Career and Daily Challenge share one save slot, so starting another run can replace your current one.</p>
+      <nav class="guide-links" aria-label="Quick start links">
+        <a href="#game">Back to the game ↑</a>
+        <a href="howtoplay.html">Read the full How to Play guide</a>
+        <a href="#inicio-rapido" lang="pt-BR">Ler em português</a>
+      </nav>
+    </section>
+    <section class="guide" id="inicio-rapido" lang="pt-BR" aria-labelledby="inicio-rapido-heading">
+      <h2 id="inicio-rapido-heading">Início rápido: como jogar Wonderkid</h2>
+      <p>Você começa aos 16 anos na base de um clube pequeno. Em vez de controlar as partidas, você toma as decisões que vão definir a sua carreira. Os menus do jogo estão em inglês.</p>
+      <ol>
+        <li><strong>Crie seu jogador.</strong> Selecione <b lang="en">New career</b> (Nova carreira), escolha sua posição e duas características e selecione <b lang="en">Begin at the academy</b> (Começar na base).</li>
+        <li><strong>Escolha o foco do treino.</strong> As opções são <b lang="en">Technique</b> (técnica), <b lang="en">Pace</b> (velocidade), <b lang="en">Physique</b> (físico) e <b lang="en">Mentality</b> (mentalidade). Avance pelas partidas e decida como lidar com lesões, propostas de transferência e a imprensa.</li>
+        <li><strong>Compare sua pontuação com a dos amigos.</strong> No <b lang="en">Daily Challenge</b> (Desafio diário), você pode compartilhar sua pontuação de legado ao se aposentar.</li>
+      </ol>
+      <p class="note"><strong>Atenção ao progresso:</strong> O jogo salva automaticamente neste navegador. A carreira normal e o Desafio diário usam o mesmo espaço de salvamento. Iniciar outra partida pode substituir sua carreira atual.</p>
+      <nav class="guide-links" aria-label="Links do guia em português">
+        <a href="#game">Voltar ao jogo ↑</a>
+        <a href="howtoplay.html" hreflang="en">Ler o guia completo (em inglês)</a>
+        <a href="#quick-start" lang="en">Read in English</a>
+      </nav>
+    </section>
+  </div>
+</main>
+<footer><a href="index.html">Wonderkid home</a> · <a href="privacy.html">Privacy Policy</a></footer>
 </body>
 </html>
