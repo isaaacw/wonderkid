@@ -22,7 +22,7 @@ const PENALTY_PITCH = `<svg viewBox="0 0 620 338" role="img" aria-label="A goalk
 /* An optional, saved match moment. Daily and Duel keep the existing cup simulation. */
 function maybeQueueCupPenalty(cup,winChance,apps){
   if(S.duel || S.daily || S.cup.dc.r!==4 || S.injury>0 || apps<1 || RNG()>=0.35)return false;
-  const possible=CLUB_NAMES[S.tier].filter(name=>name!==S.club.name);
+  const possible=(WK_WORLDS[S.world]?.clubs[S.tier]??CLUB_NAMES[S.tier]).filter(name=>name!==S.club.name);
   const opponent=possible.length ? pick(possible) : "The opposition";
   const keeperRoll=RNG();
   S.pendingCupPenalty={

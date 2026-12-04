@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Play Wonderkid — A Football Life</title>
-<meta name="description" content="Play Wonderkid free in your browser. Learn how to start a career or try the Daily Challenge with quick-start guides in English and Brazilian Portuguese.">
+<meta name="description" content="Play Wonderkid free in your browser. Learn how to start a career or try the Daily Challenge with the Quick Start guide.">
 <link rel="icon" type="image/png" href="logo.png">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NDSWDGZ3Z3"></script>
@@ -33,7 +33,9 @@
   .guide-nav{display:flex;flex-wrap:wrap;column-gap:18px;font-size:.875rem;font-weight:800}
   .guide-nav a,.guide-links a{display:inline-flex;min-height:44px;align-items:center}
   #game{display:block;width:100%;border:0;height:max(460px,calc(100vh - 64px));height:max(460px,calc(100svh - 64px))}
-  .guides{width:min(740px,100%);margin:auto;padding:24px 16px 36px;display:grid;gap:22px}
+  .game-zone{min-block-size:100vh;min-block-size:100svh}
+  .guides{position:relative;width:min(740px,100%);margin:auto;padding:clamp(28px,7vh,64px) 16px 36px}
+  .legacy-guide-anchor{position:absolute;inset-block-start:0;inline-size:1px;block-size:1px}
   .guide{scroll-margin-top:12px;background:var(--card);border:var(--line);border-radius:14px;padding:clamp(16px,4vw,28px);box-shadow:4px 4px 0 var(--ink)}
   .guide h1,.guide h2{font:clamp(1.35rem,5vw,1.8rem)/1.2 var(--display);margin:0 0 10px}
   .guide p{margin:0 0 12px}
@@ -56,12 +58,12 @@
   <a class="brand" href="index.html" aria-label="Wonderkid home"><img src="logo.png" alt=""><b>WONDER<span>KID</span></b></a>
   <nav class="guide-nav" aria-label="Playing guides">
     <a href="#quick-start">Quick start</a>
-    <a href="#inicio-rapido" lang="pt-BR">Início rápido (PT-BR)</a>
   </nav>
 </header>
 <main>
-  <iframe id="game" src="wonderkid.html" title="Wonderkid football career game"></iframe>
+  <div class="game-zone"><iframe id="game" src="wonderkid.html" title="Wonderkid football career game"></iframe></div>
   <div class="guides">
+    <span id="inicio-rapido" class="legacy-guide-anchor" aria-hidden="true"></span>
     <section class="guide" id="quick-start" aria-labelledby="quick-start-heading">
       <h1 id="quick-start-heading">Wonderkid quick start</h1>
       <p>Start at 16 in a small club’s academy. You don’t control the matches: you make the decisions that shape your career.</p>
@@ -74,22 +76,6 @@
       <nav class="guide-links" aria-label="Quick start links">
         <a href="#game">Back to the game ↑</a>
         <a href="howtoplay.html">Read the full How to Play guide</a>
-        <a href="#inicio-rapido" lang="pt-BR">Ler em português</a>
-      </nav>
-    </section>
-    <section class="guide" id="inicio-rapido" lang="pt-BR" aria-labelledby="inicio-rapido-heading">
-      <h2 id="inicio-rapido-heading">Início rápido: como jogar Wonderkid</h2>
-      <p>Você começa aos 16 anos na base de um clube pequeno. Em vez de controlar as partidas, você toma as decisões que vão definir a sua carreira.</p>
-      <ol>
-        <li><strong>Crie seu jogador.</strong> Selecione <b>Nova carreira</b>, escolha sua posição e duas características e selecione <b>Começar na base</b>.</li>
-        <li><strong>Escolha o foco do treino.</strong> As opções são <b>Técnica</b>, <b>Velocidade</b>, <b>Físico</b> e <b>Mentalidade</b>. Avance pelas partidas e decida como lidar com lesões, propostas de transferência e a imprensa.</li>
-        <li><strong>Compare sua pontuação com a dos amigos.</strong> No <b>Desafio Diário</b>, você pode compartilhar sua pontuação de legado ao se aposentar.</li>
-      </ol>
-      <p class="note"><strong>Atenção ao progresso:</strong> O jogo salva automaticamente neste navegador. A carreira normal e o Desafio Diário são salvos separadamente.</p>
-      <nav class="guide-links" aria-label="Links do guia em português">
-        <a href="#game">Voltar ao jogo ↑</a>
-        <a href="howtoplay.html">Ler o guia completo</a>
-        <a href="#quick-start" lang="en" data-wk-set-language="en">Read in English</a>
       </nav>
     </section>
   </div>

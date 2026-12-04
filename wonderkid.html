@@ -6,6 +6,7 @@
 <title>Wonderkid — A Football Life</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="stylesheet" href="cup-penalty.css">
+<link rel="stylesheet" href="match-panel.css">
 <!-- Google tag (gtag.js) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-NDSWDGZ3Z3"></script>
 <script>
@@ -56,8 +57,9 @@
     border:2px solid var(--ink); border-radius:99px; padding:1px 12px;}
   #hud .row2{display:flex; justify-content:space-between; color:var(--muted); font-size:12.5px; margin-top:4px; font-weight:600;}
   #hud .bars{display:flex; gap:8px; margin-top:10px;}
-  .mini{flex:1;}
-  .mini .lbl{font-size:10px; letter-spacing:.06em; color:var(--ink); font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between;}
+  .mini{flex:1;min-width:0;}
+  .mini .lbl span:first-child{overflow-wrap:anywhere;}
+  .mini .lbl{gap:3px;font-size:10px; letter-spacing:.06em; color:var(--ink); font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between;}
   .mini .track{height:9px; background:var(--paper); border:2px solid var(--ink); border-radius:5px; margin-top:3px; overflow:hidden;}
   .mini .fill{height:100%; transition:width .6s cubic-bezier(.2,.8,.2,1);}
   .attrs{display:flex; justify-content:space-between; margin-top:10px; font-size:10.5px; color:var(--muted); font-weight:700; letter-spacing:.04em;}
@@ -169,7 +171,7 @@
 <body>
 <div id="app">
   <button id="themeBtn" onclick="toggleTheme()" title="Light/dark mode">◐</button>
-  <div class="wk-game-language"><label class="wk-language"><span>Game language</span><select data-wk-language aria-label="Game language"><option value="en" lang="en" data-wk-no-localize>English</option><option value="pt-BR" lang="pt-BR">Português (Brasil)</option></select></label></div>
+  <div class="wk-game-language"><label class="wk-language"><span>Game language</span><select data-wk-language aria-label="Game language"><option value="en" lang="en" data-wk-no-localize>English</option><option value="pt-BR" lang="pt-BR">Português (Brasil)</option><option value="es" lang="es" data-wk-no-localize>Español</option><option value="fr" lang="fr" data-wk-no-localize>Français</option><option value="de" lang="de" data-wk-no-localize>Deutsch</option></select></label></div>
   <div id="hud"></div>
   <div id="stage"></div>
   <div id="seasonbar">
@@ -180,6 +182,10 @@
   </div>
 </div>
 <script src="brazil-career.js"></script>
+<script src="career-worlds.js"></script>
+<script src="career-match-engine.js"></script>
+<script src="career-fixtures.js"></script>
+<script src="match-panel.js"></script>
 <script src="daily-clock.js"></script>
 <script src="daily-saves.js"></script>
 <script src="career-duel.js"></script>
@@ -230,9 +236,9 @@ Object.assign(CLUB_RATING,T4_PRESTIGE);
 // elite clubs play in their own national leagues — they only meet in the European Cup
 function leagueName(tier,club){
   if(tier===4){const c=T4_INFO[(club||S.club).name]; return c?c+" First Division":"Continental Elite";}
-  return S?.world==="br" ? WK_BRAZIL.leagues[tier] : LEAGUES[tier].name;
+  return WK_WORLDS[S?.world]?.leagues[tier] ?? LEAGUES[tier].name;
 }
-function cupTitle(){return S.tier===4?((T4_INFO[S.club.name]||"Elite")+" Cup"):(S.world==="br"?WK_BRAZIL.cup:"Albion Cup");}
+function cupTitle(){return S.tier===4?((T4_INFO[S.club.name]||"Elite")+" Cup"):(WK_WORLDS[S.world]?.cup??"Albion Cup");}
 // era rivals: the stars you share a career with — they win the years you don't
 function mkRivals(){
   const mk=n=>({n,club:pick(CLUB_NAMES[4]),q:ri(89,95),age:ri(21,26),wins:0});
@@ -308,7 +314,7 @@ function newGame(name,country,pos,traits,daily,av,duel=null,day=daily?dailyUtcKe
     ...(duel ? {duel} : {}),
     rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((Number(day.replace(/-/g,""))^0x1F123BB5)|0) : null,
     daily: day,
-    ...(!daily && !duel && world==="br" ? {world:"br"} : {})
+    ...(!daily && !duel && Object.hasOwn(WK_WORLDS, world) ? {world} : {})
   };
   if(daily || duel?.mode==="same"){ // seeded modes can share an identical prospect
     S.name=pick(FIRST)+" "+pick(LAST); S.country=pick(COUNTRIES);
@@ -336,7 +342,7 @@ function makeClub(tier){
   const league=LEAGUES[tier];
   const names=CLUB_NAMES[tier], canonical=pick(names);
   const str=CLUB_RATING[canonical]!==undefined?CLUB_RATING[canonical]+ri(-1,1):clamp(league.avg+ri(-6,6),40,95);
-  const name=S?.world==="br" && tier<4 ? WK_BRAZIL.clubs[tier][names.indexOf(canonical)] : canonical;
+  const name=WK_WORLDS[S?.world]?.clubs[tier]?.[names.indexOf(canonical)] ?? canonical;
   return {name, tier, str};
 }
 function ovr(){
@@ -508,9 +514,14 @@ function trainingGain(){
 function simWeek(){
   // returns a match-block result object
   const league=LEAGUES[S.tier];
+  const regular=!S.daily&&!S.duel, playerGames=[];
   if(S.injury>0){
     S.injury--; S.form=clamp(S.form-3,0,100); S.fitness=clamp(S.fitness+18,0,100);
-    return {injured:true};
+    if(!regular)return {injured:true};
+    S.flags.derby=false;
+    const r=regularLeagueBlock([]);
+    const posNow=bankLeagueBlock(r.pts);
+    return {injured:true, ...r,posNow,cupNotes:simulateCupRounds(6.3,0)};
   }
   const minutes={prospect:0.35,rotation:0.6,starter:0.95,star:1}[S.role];
   const apps=Math.round(4*minutes*rnd(0.7,1.05));
@@ -534,6 +545,7 @@ function simWeek(){
     if(S.pos==="CB"){ if(RNG()<clamp((r-5.2)*0.26,0,0.7))x1++; x2+=Math.round(rnd(1,3.9)); }
     goals+=g; assists+=as; r=clamp(r+g*0.7+as*0.4,3.5,10); rsum+=r;
     if(r>=8.3)motm++;
+    if(regular)playerGames.push({goals:g,assists:as,rating:r});
   }
   const avg=apps?rsum/apps:0;
   S.ssn.apps+=apps; S.ssn.goals+=goals; S.ssn.assists+=assists; S.ssn.rsum+=rsum; S.ssn.motm+=motm;
@@ -560,20 +572,29 @@ function simWeek(){
     S.car.caps++; const ig=(S.pos!=="CB"&&RNG()<0.35)?1:0; S.car.intGoals+=ig;
     intl={caps:1,goals:ig};
   }
-  // ---- the team's month: 4 league matches, your level pulling them up or down ----
-  S.cup=S.cup||{dc:{r:0,out:false},ec:{on:S.tier===4,r:0,out:false}};
-  const edge=(S.club.str-LEAGUES[S.tier].avg)-(S.ssn.rivalEdge||0);
-  let rec="",pts=0;
-  for(let m=0;m<4;m++){
-    const wp=clamp(0.5+edge*0.032+(avg-6.3)*0.05,0.07,0.88);
-    const roll=RNG();
-    if(roll<wp){pts+=3;rec+="W ";}
-    else if(roll<wp+0.22){pts+=1;rec+="D ";}
-    else rec+="L ";
+  // Shared challenges keep the original four seeded results and draw order.
+  let rec="",pts=0,fixtures;
+  if(regular){
+    ({rec,pts,fixtures}=regularLeagueBlock(playerGames));
+  }else{
+    const edge=(S.club.str-LEAGUES[S.tier].avg)-(S.ssn.rivalEdge||0);
+    for(let m=0;m<4;m++){
+      const wp=clamp(0.5+edge*0.032+(avg-6.3)*0.05,0.07,0.88);
+      const roll=RNG();
+      if(roll<wp){pts+=3;rec+="W ";}
+      else if(roll<wp+0.22){pts+=1;rec+="D ";}
+      else rec+="L ";
+    }
   }
+  const posNow=bankLeagueBlock(pts),cupNotes=simulateCupRounds(avg,apps);
+  return {apps,goals,assists,avg,motm,x1,x2,injuredNow:S.injury>0&&true,intl,derby,rec:rec.trim(),pts,posNow,cupNotes,...(regular?{fixtures}:{})};
+}
+function bankLeagueBlock(pts){
   S.ssn.tp=(S.ssn.tp||0)+pts; S.ssn.gp=(S.ssn.gp||0)+4;
-  const ppg=S.ssn.tp/S.ssn.gp;
-  const posNow=clamp(Math.round(10.5-(ppg-1.35)*11),1,20);
+  return standingForPoints(S.ssn.tp,S.ssn.gp);
+}
+function simulateCupRounds(avg,apps){
+  S.cup=S.cup||{dc:{r:0,out:false},ec:{on:S.tier===4,r:0,out:false}};
   // ---- cup rounds on the calendar ----
   const cupNotes=[]; const blk=S.week+1; const C=S.cup;
   if(S.tier>=3&&!C.dc.out&&C.dc.r<5){
@@ -594,7 +615,7 @@ function simWeek(){
       else{C.ec.out=true; cupNotes.push(`⭐ European Cup: out at ${ecLbl[C.ec.r]}.`);}
     }
   }
-  return {apps,goals,assists,avg,motm,x1,x2,injuredNow:S.injury>0&&true,intl,derby,rec:rec.trim(),pts,posNow,cupNotes};
+  return cupNotes;
 }
 
 function seasonEnd(){
@@ -603,10 +624,13 @@ function seasonEnd(){
   // league outcome
   // final table comes straight from the points the team actually banked, block by block
   const gp=S.ssn.gp||0, ppg=gp?(S.ssn.tp||0)/gp:1.35;
-  res.pos=clamp(Math.round(10.5-(ppg-1.35)*11+rnd(-1.2,1.2)),1,20);
-  // a player having THAT kind of season drags the team up with him
-  if(avg>7.4)res.pos=Math.min(res.pos,12);
-  if(avg>7.8)res.pos=Math.min(res.pos,8);
+  if(S.duel || S.daily){
+    res.pos=clamp(Math.round(10.5-(ppg-1.35)*11+rnd(-1.2,1.2)),1,20);
+    if(avg>7.4)res.pos=Math.min(res.pos,12);
+    if(avg>7.8)res.pos=Math.min(res.pos,8);
+  }else{
+    res.pos=standingForPoints(S.ssn.tp||0,gp);
+  }
   if(res.pos===1){ res.trophy=leagueName(S.tier)+" Title"; S.car.trophies.push(res.trophy); S.rep=clamp(S.rep+6,0,100);
     if(S.tier<3)S.flags.promo=true; // champions go up (the elite leagues you reach by transfer only)
   }
@@ -694,6 +718,7 @@ function seasonEnd(){
 
 function ageUp(){
   S.age++; S.season++; S.week=0;
+  if(!S.duel&&!S.daily)delete S.lastLeagueBlock;
   // repeatable events can fire again next season
   ["nightout","gaffer","derby","injury_choice","newdeal"].forEach(id=>delete S.flags["done_"+id]);
   if(S.season%2===0){["newmanager","interview","interview2"].forEach(id=>delete S.flags["done_"+id]);} // slower-burn events
@@ -743,7 +768,7 @@ function hud(){
     <div class="row1"><span class="pname">${S.name} <span style="color:var(--muted);font-weight:600;font-size:12px">${POSITIONS[S.pos].label} · ${S.age}y</span></span><span class="ovr">${ovr()}</span></div>
     <div class="row2"><span>${S.club.name} · ${leagueName(S.tier)}</span><span class="money" title="Your personal savings">💰 Bank: ${fmtM(S.money)}</span></div>
     <div class="bars">${bar("Form",S.form,"var(--green)")}${bar("Fitness",S.fitness,"var(--blue)")}${bar("Morale",S.morale,"#e67e22")}${bar("Fame",S.rep,"var(--gold)")}</div>
-    <div class="bars" style="margin-top:6px">${bar("Fans",S.fan??50,"var(--pink)")}${bar("Gaffer",S.mgr??55,"#7a5cc7")}${bar("Squad",S.team??50,"var(--orange)")}</div>
+    <div class="bars" style="margin-top:6px">${bar("Fans",S.fan??50,"var(--pink)")}${bar("Manager approval",S.mgr??55,"#7a5cc7")}${bar("Squad approval",S.team??50,"var(--orange)")}</div>
     <div class="attrs">
       <span>TEC <b>${Math.round(S.attrs.tec)}</b></span><span>PAC <b>${Math.round(S.attrs.pac)}</b></span>
       <span>PHY <b>${Math.round(S.attrs.phy)}</b></span><span>MEN <b>${Math.round(S.attrs.men)}</b></span>
@@ -790,7 +815,7 @@ function screenStart(){
    <div class="logo"><img src="logo.png" alt="" class="logomark" onerror="this.style.display='none'">WONDER<span>KID</span></div>
    <div class="tag">A football life · one decision at a time</div>
    <div class="card" data-game-menu>
-    ${hasSave?`<button class="btn gold" onclick="load()&&go()">▶ Continue career</button>`:""}
+    ${hasSave?`<button class="btn gold" onclick="resumeRegularCareer()">▶ Continue career</button>`:""}
     <button class="btn ${hasSave?"alt":""}" onclick="screenCreate()">+ New career<span class="sub">Auto-saves as you go — play in bursts or binge a whole life</span></button>
     <button class="btn alt" onclick="duelSetup()">🤝 Career Duel<span class="sub">Challenge a friend to two careers</span></button>
     <button class="btn alt" onclick="startDaily()">📅 ${currentDaily?"Continue Daily Challenge":"Daily Challenge"}<span class="sub">${dailyBestText(today)}</span><span class="sub" role="timer" data-daily-countdown></span></button>
@@ -804,13 +829,14 @@ function screenStart(){
 }
 function screenCreate(){
   const name=pick(FIRST)+" "+pick(LAST);
+  const suggestedWorld=WK_WORLD_SUGGESTIONS[window.WKLocale?.preferred()]||"albion";
   card(`
     <div class="kicker">Create your player</div>
     <h2>Who are you?</h2>
     <input type="text" id="c-name" value="${name}" maxlength="20">
     <select id="c-country">${COUNTRIES.map(c=>`<option value="${c}">${c} ${"⭐".repeat(NATIONS[c])}</option>`).join("")}</select>
     ${duelCreate ? "" : `<label for="c-world" class="wk-world-label">Starting football world</label>
-    <select id="c-world"><option value="albion">Albion · English-style clubs</option><option value="br" ${window.WKLocale?.get()==="pt-BR"?"selected":""}>Brazil · Brazilian-style clubs</option></select>
+    <select id="c-world"><option value="albion">Albion · English-style clubs</option><option value="br" ${suggestedWorld==="br"?"selected":""}>Brazil · Brazilian-style clubs</option><option value="es" ${suggestedWorld==="es"?"selected":""}>Spain · Spanish-style clubs</option><option value="fr" ${suggestedWorld==="fr"?"selected":""}>France · French-style clubs</option><option value="de" ${suggestedWorld==="de"?"selected":""}>Germany · German-style clubs</option></select>
     <p class="wk-world-note">This only changes the clubs and leagues where your career starts.</p>`}
     <div class="kicker" style="margin-top:14px">Look</div>
     <div style="display:flex; gap:14px; align-items:center;">
@@ -853,7 +879,7 @@ function startCareer(){
     showDuelTraining();
     return;
   }
-  const world=$("c-world")?.value==="br"?"br":"albion";
+  const world=$("c-world")?.value||"albion";
   beforeReplacingCareer(()=>beginCareer(name,country,pos,traits,avatar,world));
 }
 function beginCareer(name,country,pos,traits,avatar,world){
@@ -872,6 +898,22 @@ function trainBtns(){
 function setTrain(k){ S.training=k; if(S.duel || S.daily) S.phase="week"; save(); go(); }
 
 /* ---------- Main loop ---------- */
+function resumeRegularCareer(){
+  if(!load()){screenStart();return;}
+  if(!S.pendingCupPenalty&&S.phase==="leagueReport"&&S.lastLeagueBlock?.fixtures){
+    renderMatchBlock(S.lastLeagueBlock);
+    return;
+  }
+  go();
+}
+function continueLeagueReport(){
+  if(S?.phase==="leagueReport"){S.phase="week";delete S.lastLeagueBlock;save();}
+  go();
+}
+function reportCard(html,r){
+  const panel=matchDetailsPanel(r.fixtures);
+  card(panel?'<div class="match-block-layout"><div class="match-block-main">'+html+'</div>'+panel+'</div>':html);
+}
 function go(){
   hud();
   if(!S){screenStart();return;}
@@ -909,16 +951,19 @@ function choose(id,i){
 function playWeek(){
   const r=simWeek(); S.week++;
   if(S.duel || S.daily) S.phase="week";
+  else {S.phase="leagueReport"; S.lastLeagueBlock=r;}
   if(S.pendingCupPenalty)S.pendingCupPenalty.block=r;
   save();
   if(S.pendingCupPenalty){showCupPenalty();return;}
   renderMatchBlock(r);
 }
 function renderMatchBlock(r){
+  const next=r.fixtures?"continueLeagueReport()":"go()";
+  const teamState=r.fixtures?`<div class="events"><div>🏟 ${S.club.name}: <b>${r.rec}</b> · ${ord(r.posNow)} in the ${leagueName(S.tier)}</div>${(r.cupNotes||[]).map(c=>`<div>${c}</div>`).join("")}</div>`:"";
   if(r.injured){
-    card(`<div class="kicker">Medical room</div><h2>Sidelined 🤕</h2>
-      <p>${duelFlavor(()=>pick(INJ_OPEN)+" The team "+pick(INJ_TEAM))}.</p><p>${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
-      <button class="btn" onclick="go()">Continue →</button>`);
+    reportCard(`<div class="kicker">Medical room</div><h2>Sidelined 🤕</h2>
+      <p>${r.fixtures?INJ_OPEN[(S.week-1)%INJ_OPEN.length]:duelFlavor(()=>pick(INJ_OPEN)+" The team "+pick(INJ_TEAM))+"."}</p><p>${S.injury>0?`Weeks left: ${S.injury+1}.`:"You're back in training next week."}</p>
+      ${teamState}<button class="btn" onclick="${next}">Continue →</button>`,r);
     return;
   }
   const rc=r.avg>=7.5?"var(--gold)":r.avg>=6.5?"#9fd4ef":"#f2a08d";
@@ -932,16 +977,16 @@ function renderMatchBlock(r){
   if(r.intl)lines.push(`🌍 International duty: +${r.intl.caps} cap${r.intl.goals?", scored for your country!":""}`);
   if(r.injuredNow)lines.push(`🤕 Picked up a knock — out ${S.injury} week${S.injury>1?"s":""}`);
   if(r.derby)lines.push(`🔥 Derby week delivered`);
-  if(!lines.length)lines.push(duelFlavor(()=>pick(QUIET_LINES)));
-  card(`
-    <div class="kicker">Match block ${S.week}/${WEEKS} · ${r.apps} games</div>
+  if(!lines.length)lines.push(r.fixtures?QUIET_LINES[(S.season+S.week-1)%QUIET_LINES.length]:duelFlavor(()=>pick(QUIET_LINES)));
+  reportCard(`
+    <div class="kicker">Match block ${S.week}/${WEEKS} · ${r.apps} ${r.fixtures?"appearances":"games"}</div>
     <div class="score"><span class="team">${S.club.name}</span><span class="rating-badge" style="background:${rc}">${r.avg.toFixed(1)}</span><span class="team">avg rating</span></div>
     <div class="events">${lines.map((l,i)=>`<div style="animation-delay:${i*0.25}s">${l}</div>`).join("")}</div>
     <div class="events" style="margin-top:9px;border-top:2px dashed var(--dash);padding-top:7px;font-size:12.5px">
       <div>🏟 ${S.club.name}: <b style="letter-spacing:.15em">${r.rec}</b> · ${ord(r.posNow)} in the ${leagueName(S.tier)}</div>
       ${(r.cupNotes||[]).map((c,i)=>`<div style="animation-delay:${0.3+i*0.25}s">${c}</div>`).join("")}
     </div>
-    <button class="btn" onclick="go()">Continue →</button>`);
+    <button class="btn" onclick="${next}">Continue →</button>`,r);
 }
 
 /* ---------- Season end / transfers / retirement ---------- */
@@ -991,7 +1036,7 @@ function renderReview(res){
 function duelSprintDone(){return S?.duel?.length==="sprint" && S.car.seasons.length>=3;}
 function showScout(i){
   const o=window._offers[i]; const fee=transferFee();
-  const region=o.tier===4?(T4_INFO[o.club.name]||"Europe"):(S.world==="br"?"Brazil":"Albion");
+  const region=o.tier===4?(T4_INFO[o.club.name]||"Europe"):(WK_WORLDS[S.world]?.country??"Albion");
   const diff=o.club.str-LEAGUES[o.tier].avg;
   const word=o.club.str>=88?["Continental giants","Trophies are expected. Patience is not included."]:diff>=4?["League heavyweights","Feared everywhere they go."]:diff>=0?["Solid and ambitious","A club on the up, hungry to break through."]:["Scrappy underdogs","Punching upward, every single week."];
   card(`<div class="kicker">Scouting report</div><h2>${o.club.name}</h2>
@@ -1578,7 +1623,7 @@ function cabinet(c){
   if(!c)return "";
   const eu=c.trophies.filter(t=>t.indexOf("EUROPEAN CUP")>=0).length;
   const lg=c.trophies.filter(t=>t.indexOf("Title")>=0).length;
-  const cup=c.trophies.filter(t=>(t===WK_BRAZIL.cup||t.indexOf("Cup")>=0)&&t.indexOf("EUROPEAN")<0&&t.indexOf("WORLD")<0).length;
+  const cup=c.trophies.filter(t=>(Object.values(WK_WORLDS).some(w=>w.cup===t)||t.indexOf("Cup")>=0)&&t.indexOf("EUROPEAN")<0&&t.indexOf("WORLD")<0).length;
   const wc=(c.wc&&c.wc.titles)||0;
   const items=[[c.ballonDor||0,"✨ Ballon d'Or"],[wc,"🌍 World Cup"],[eu,"🏆 European Cup"],[lg,"🏅 League title"],[cup,"🥈 Cup"]].filter(x=>x[0]>0);
   return items.slice(0,3).map(x=>`${x[1]} ×${x[0]}`).join(" · ");
@@ -1632,7 +1677,7 @@ function openGameEntry(){
   if(duelFromLink()) return true;
   const action = {
     "#new-career":screenCreate,
-    "#continue-career":()=>{if(load()&&S?.club&&S?.car&&S?.attrs) go(); else screenStart();},
+    "#continue-career":resumeRegularCareer,
     "#daily-challenge":startDaily,
     "#career-duel":duelSetup,
     "#hall-of-fame":showHall,

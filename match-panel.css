@@ -1,0 +1,41 @@
+/* Match blocks use one page scroll at every width. */
+.match-block-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.match-block-main,.match-detail{min-width:0}
+.match-detail{background:var(--card2);border:1.5px solid var(--ink);border-radius:10px;color:var(--ink)}
+.match-detail__desktop{display:none}
+.match-detail__desktop h3,.match-detail__mobile summary{
+  font-family:var(--display);font-size:14px;font-weight:800;line-height:1.3;
+}
+.match-detail__mobile summary{padding:12px;min-height:44px;cursor:pointer}
+.match-detail__mobile summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:8px}
+.match-detail__mobile[open] summary{border-bottom:1px solid var(--dash)}
+.match-detail__context{
+  padding:8px 11px 6px;color:var(--text2);font-size:11px;font-weight:600;line-height:1.3;
+  overflow-wrap:anywhere;
+}
+.match-detail__list{list-style:none;margin:0;padding:0 11px 7px}
+.match-detail__item{padding:7px 0;color:var(--ink)}
+.match-detail__item+.match-detail__item{border-top:1px solid var(--dash)}
+.match-detail__heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:start}
+.match-detail__team,.match-detail__score{display:grid;gap:1px;line-height:1.18}
+.match-detail__team b{font-size:13px;overflow-wrap:anywhere}
+.match-detail__team span{color:var(--text2);font-size:11px;font-weight:600}
+.match-detail__score{text-align:right}
+.match-detail__score b{font:15px/1.15 var(--display);white-space:nowrap;font-variant-numeric:tabular-nums}
+.match-detail__result{font-size:10.5px;font-weight:750;color:var(--text2)}
+.match-detail__result[data-result=win]{color:#246e36}
+body.dark .match-detail__result[data-result=win]{color:#68cf80}
+.match-detail__stats{display:flex;flex-wrap:wrap;gap:3px 13px;margin:5px 0 0;font-size:11px;line-height:1.24}
+.match-detail__stats div{display:flex;align-items:baseline;gap:4px}
+.match-detail__stats dt,.match-detail__absence{color:var(--text2)}
+.match-detail__stats dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
+.match-detail__absence{font-size:11px;margin-top:5px;font-style:italic}
+
+@media(min-width:720px){
+  /* Only match cards need the extra width; other career screens keep their normal layout. */
+  #app:has(.match-block-layout .match-detail){max-width:820px}
+  #app:has(.match-block-layout .match-detail) .match-block-layout{grid-template-columns:minmax(0,1fr) minmax(242px,35%);gap:18px;align-items:start}
+  .match-detail__desktop{display:block}
+  .match-detail__desktop h3{padding:10px 11px;border-bottom:1px solid var(--dash)}
+  .match-detail__mobile{display:none}
+}
