@@ -64,7 +64,7 @@ function duelFromLink() {
       }
     } catch {}
   }
-  if (!duelWrite(d,rec)) { alert("Allow browser storage to save a Career Duel."); return false; }
+  if (!duelWrite(d,rec)) { alert(window.WKLocale?.t("Allow browser storage to save a Career Duel.")??"Allow browser storage to save a Career Duel."); return false; }
   duelLobby(d);
   return true;
 }
@@ -93,7 +93,7 @@ function createDuel(e) {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8,"0");
   const d = duelConfig(seed + "." + form.get("mode") + "." + form.get("length"),"1");
   if (!d) return;
-  if (!duelWrite(d,{})) { alert("Allow browser storage to save a Career Duel."); return; }
+  if (!duelWrite(d,{})) { alert(window.WKLocale?.t("Allow browser storage to save a Career Duel.")??"Allow browser storage to save a Career Duel."); return; }
   duelLobby(d);
 }
 function duelColumn(label, score) {
@@ -160,7 +160,7 @@ function duelEnd() {
   const d=S.duel, r=duelRead(d);
   r.own=duelSnapshot(true);
   delete r.save;
-  if (!duelWrite(d,r)) { alert("Couldn’t save this result. Keep this tab open and try again."); return; }
+  if (!duelWrite(d,r)) { alert(window.WKLocale?.t("Couldn’t save this result. Keep this tab open and try again.")??"Couldn’t save this result. Keep this tab open and try again."); return; }
   duelLobby(d);
 }
 function duelCheckpoint(phase) {
