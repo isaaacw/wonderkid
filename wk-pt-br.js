@@ -993,5 +993,6 @@ window.WK_PT_BR = [
   ["Your club score", "Gols do seu clube"],
   ["Opponent score", "Gols do adversário"],
   ["Match block {1}/{2} · {3} appearances", "Bloco de jogos {1}/{2} · {3} partidas disputadas"],
-  ["Match block {1}/{2} · 1 appearances", "Bloco de jogos {1}/{2} · 1 partida disputada"]
+  ["Match block {1}/{2} · 1 appearances", "Bloco de jogos {1}/{2} · 1 partida disputada"],
+  ["This older save keeps its original awards, but the full review is unavailable.", "Este save antigo mantém os prêmios originais, mas o balanço completo não está disponível."]
 ];

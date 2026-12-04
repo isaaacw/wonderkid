@@ -59,6 +59,7 @@ function continueCupPenalty(){
   const p=S?.pendingCupPenalty;
   if(!p?.result)return;
   const block=p.block;
+  if(S.phase==="leagueReport"&&block.fixtures)S.lastLeagueBlock=block;
   delete S.pendingCupPenalty;
   save();
   renderMatchBlock(block);

@@ -718,7 +718,7 @@ function seasonEnd(){
 
 function ageUp(){
   S.age++; S.season++; S.week=0;
-  if(!S.duel&&!S.daily)delete S.lastLeagueBlock;
+  if(!S.duel&&!S.daily){delete S.lastLeagueBlock;delete S.regularReview;S.phase="week";}
   // repeatable events can fire again next season
   ["nightout","gaffer","derby","injury_choice","newdeal"].forEach(id=>delete S.flags["done_"+id]);
   if(S.season%2===0){["newmanager","interview","interview2"].forEach(id=>delete S.flags["done_"+id]);} // slower-burn events
@@ -900,6 +900,10 @@ function setTrain(k){ S.training=k; if(S.duel || S.daily) S.phase="week"; save()
 /* ---------- Main loop ---------- */
 function resumeRegularCareer(){
   if(!load()){screenStart();return;}
+  if(!S.pendingCupPenalty&&S.regularReview?.season===S.season){
+    renderReview(S.regularReview.result);
+    return;
+  }
   if(!S.pendingCupPenalty&&S.phase==="leagueReport"&&S.lastLeagueBlock?.fixtures){
     renderMatchBlock(S.lastLeagueBlock);
     return;
@@ -990,8 +994,33 @@ function renderMatchBlock(r){
 }
 
 /* ---------- Season end / transfers / retirement ---------- */
+function archivedRegularReview(){
+  // Before full reports were saved, the completed season itself was recorded.
+  // Recover what was recorded, rather than granting awards or rolling the vote
+  // again. The first entry is the original if an old save already duplicated it.
+  const old=S.car.seasons.find(row=>row.season===S.season);
+  if(!old)return null;
+  const awards=Array.isArray(old.awards)?old.awards.slice():[];
+  const dc=S.cup?.dc,ec=S.cup?.ec;
+  const rank=old.bdoRank??(awards.includes("🏆 BALLON D'OR")?1:awards.includes("Ballon d'Or: 2nd in the vote. Robbed.")?2:undefined);
+  return {...old,avg:Number(old.avg)||0,awards,offers:[],recovered:true,
+    ...(rank?{bdoRank:rank}:{}),
+    ...(S.tier>=3&&dc?{cup:["R32","R16","QF","SF","Final — lost","WINNERS 🏆"][dc.r]}:{}),
+    ...(ec?.on?{euro:["Group stage","R16","QF","SF","Final — lost","CHAMPIONS 🏆🏆"][ec.r]}:{})};
+}
 function showSeasonEnd(){
-  const res=seasonEnd();
+  const regular=!S.daily&&!S.duel;
+  if(regular&&S.regularReview?.season===S.season){
+    renderReview(S.regularReview.result);
+    return;
+  }
+  const saved=regular?archivedRegularReview():null;
+  const res=saved||seasonEnd();
+  if(regular){
+    S.regularReview={season:S.season,result:res};
+    S.phase="seasonReview";
+    delete S.lastLeagueBlock;
+  }
   if(S.daily) S.dailyReview=res;
   if(S.duel){
     S.duelReview=res;
@@ -1000,11 +1029,12 @@ function showSeasonEnd(){
     duelWrite(d,r);
   }
   save();
-  adBreak(()=>{});
-  window._lastRes=res;
+  if(!saved)adBreak(()=>{});
   renderReview(res);
 }
 function renderReview(res){
+  window._lastRes=res;
+  window._offers=res.offers;
   const rows=`
     <div class="srow"><span>Appearances</span><b>${res.apps}</b></div>
     <div class="srow"><span>Goals</span><b>${res.goals}</b></div>
@@ -1020,7 +1050,6 @@ function renderReview(res){
     ${res.awards.map(a=>`<div class="srow"><span>🎖 Award</span><b class="trophy">${a}</b></div>`).join("")}`;
   let next="";
   if(res.offers.length){
-    window._offers=res.offers;
     next=res.offers.map((o,i)=>`<button class="btn gold" onclick="showScout(${i})">Offer: ${o.club.name}<span class="sub">${leagueName(o.tier,o.club)} · ${fmtM(o.wage*LEAGUES[o.tier].wageMult)}/wk · tap for scouting report</span></button>`).join("")+
       `<button class="btn alt" onclick="staySeason()">Stay at ${S.club.name}<span class="sub">Loyalty means something</span></button>`;
   } else {
@@ -1030,6 +1059,7 @@ function renderReview(res){
   if(duelSprintDone()) next='<button class="btn gold" onclick="duelEnd()">Finish 3-Season Sprint</button>';
   window._ssnShare=`Wonderkid S${S.season} (age ${S.age}): ${res.goals}⚽ ${res.assists}🅰 · ${res.avg.toFixed(2)} avg · ${ord(res.pos)} with ${S.club.name}${res.trophy?" 🏆":""}${res.awards.length?" 🎖":""} — wonderkidgame.com`;
   card(`<div class="kicker">Season ${S.season} complete · Age ${S.age}</div><h2>Season Review</h2>${rows}
+    ${res.recovered?'<p class="sub">This older save keeps its original awards, but the full review is unavailable.</p>':""}
     ${res.bdoBoard?`<button class="btn" style="background:var(--gold);color:#171310" onclick="showCeremony(window._lastRes)">🏆 Ballon d'Or ceremony<span class="sub" style="color:#5a4a1a">World ranking: #${res.bdoRank} — see who took it</span></button>`:""}
     <button class="btn alt" onclick="shareTxt(window._ssnShare)">📋 Share season</button>${next}`);
 }

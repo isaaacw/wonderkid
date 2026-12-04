@@ -993,5 +993,6 @@ window.WK_DE = [
   ["Your club score", "Tore deines Vereins"],
   ["Opponent score", "Tore des Gegners"],
   ["Match block {1}/{2} · {3} appearances", "Spielblock {1}/{2} · {3} Einsätze"],
-  ["Match block {1}/{2} · 1 appearances", "Spielblock {1}/{2} · 1 Einsatz"]
+  ["Match block {1}/{2} · 1 appearances", "Spielblock {1}/{2} · 1 Einsatz"],
+  ["This older save keeps its original awards, but the full review is unavailable.", "Dieser ältere Spielstand behält seine ursprünglichen Auszeichnungen, aber die vollständige Saisonbilanz ist nicht verfügbar."]
 ];
