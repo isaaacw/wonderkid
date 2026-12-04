@@ -12,34 +12,44 @@ function careerFixtureHash(s){
 }
 function careerLeagueOpponents(){
   const tier=S.tier, league=LEAGUES[tier], local=WK_WORLDS[S.world];
-  let primary, extra;
+  let pool, clubKey=S.club.name;
   if(tier===4){
     const country=T4_INFO[S.club.name];
     const domestic=Object.values(WK_WORLDS).find(w=>w.country===country);
-    primary=CLUB_NAMES[4].filter(n=>T4_INFO[n]===country);
-    extra=domestic ? [...domestic.clubs[3],...domestic.clubs[2]] : WK_ELITE_LOCAL[country] || WK_ELITE_LOCAL.Italy;
+    const nationals=CLUB_NAMES[4].filter(n=>T4_INFO[n]===country);
+    const extra=domestic ? [...domestic.clubs[3],...domestic.clubs[2]] : WK_ELITE_LOCAL[country] || WK_ELITE_LOCAL.Italy;
+    pool=[...nationals,...extra].map(name=>({name,key:name}));
   }else{
-    const list=local?.clubs||CLUB_NAMES;
-    primary=list[tier];
+    // Name sets share rating slots. Use those same slots, not the localized
+    // spellings, for the fixture order, venues and synthetic opponent ratings.
+    const slots=level=>CLUB_NAMES[level].map((key,slot)=>({
+      key,name:local?.clubs?.[level]?.[slot]??key,
+      strength:level===tier?CLUB_RATING[key]:undefined
+    }));
     const near=tier===0?1:tier===3?2:tier-1;
-    extra=[...list[near],...list[tier===0?2:tier===3?1:tier+1]];
+    pool=[...slots(tier),...slots(near),...slots(tier===0?2:tier===3?1:tier+1)];
+    clubKey=[0,1,2,3].flatMap(slots).find(row=>row.name===S.club.name)?.key??clubKey;
   }
-  const names=[...new Set([...primary,...extra])].filter(n=>n!==S.club.name).slice(0,19);
-  const seed=careerFixtureHash(S.club.name+'|'+S.season+'|'+tier);
+  const seen=new Set([S.club.name]);
+  const rows=pool.filter(row=>!seen.has(row.name)&&seen.add(row.name)).slice(0,19);
+  const seed=careerFixtureHash(clubKey+'|'+S.season+'|'+tier);
   // 7 and 19 are coprime. Opponents are unique in the first circuit; venues
   // alternate when the opponents meet again in the second circuit.
-  const offset=seed%names.length, reverse=seed%2;
+  const offset=seed%rows.length, reverse=seed%2;
   return Array.from({length:4},(_,slot)=>{
-    const n=S.week*4+slot, leg=Math.floor(n/names.length);
-    const i=(offset+(n%names.length)*7)%names.length, name=names[i];
-    const canonical=local&&tier<4 ? CLUB_NAMES[tier][primary.indexOf(name)] : name;
-    const rating=tier<4 && primary.includes(name) ? CLUB_RATING[canonical] : undefined;
-    return {name, home:(n%names.length+leg+reverse)%2===0,
-      strength:rating??(league.avg+(careerFixtureHash(name)%9)-4)};
+    const n=S.week*4+slot, leg=Math.floor(n/rows.length);
+    const i=(offset+(n%rows.length)*7)%rows.length, row=rows[i];
+    return {name:row.name, home:(n%rows.length+leg+reverse)%2===0,
+      strength:row.strength??(league.avg+(careerFixtureHash(row.key)%9)-4)};
   });
 }
-function standingForPoints(points,games){
-  return clamp(Math.round(10.5-((games?points/games:1.35)-1.35)*11),1,20);
+
+function standingForPoints(points,games,regular=true){
+  const ppg=games?points/games:1.35;
+  const place=clamp(Math.round(10.5-(ppg-1.35)*11),1,20);
+  // Direct contributions put strong careers into contention more often.
+  // A title still takes championship pace, not just a podium pace.
+  return regular && place===1 && ppg<2.32 ? 2 : place;
 }
 function regularLeagueBlock(playerGames){
   const league=LEAGUES[S.tier];

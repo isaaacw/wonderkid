@@ -994,5 +994,8 @@ window.WK_FR = [
   ["Opponent score", "Buts de l’adversaire"],
   ["Match block {1}/{2} · {3} appearances", "Série de matchs {1}/{2} · {3} apparitions"],
   ["Match block {1}/{2} · 1 appearances", "Série de matchs {1}/{2} · 1 apparition"],
-  ["This older save keeps its original awards, but the full review is unavailable.", "Cette ancienne sauvegarde conserve les récompenses d’origine, mais le bilan complet n’est pas disponible."]
+  ["This older save keeps its original awards, but the full review is unavailable.", "Cette ancienne sauvegarde conserve les récompenses d’origine, mais le bilan complet n’est pas disponible."],
+  ["🏛 View in Hall of Fame", "🏛 Voir au Panthéon"],
+  ["This player is in your Hall of Fame.", "Ce joueur est dans ton Panthéon."],
+  ["Couldn’t save this player. Keep this tab open and try again.", "Impossible d’enregistrer ce joueur. Laisse cet onglet ouvert et réessaie."]
 ];

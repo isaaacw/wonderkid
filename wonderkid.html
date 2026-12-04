@@ -591,7 +591,7 @@ function simWeek(){
 }
 function bankLeagueBlock(pts){
   S.ssn.tp=(S.ssn.tp||0)+pts; S.ssn.gp=(S.ssn.gp||0)+4;
-  return standingForPoints(S.ssn.tp,S.ssn.gp);
+  return standingForPoints(S.ssn.tp,S.ssn.gp,!S.daily&&!S.duel);
 }
 function simulateCupRounds(avg,apps){
   S.cup=S.cup||{dc:{r:0,out:false},ec:{on:S.tier===4,r:0,out:false}};
@@ -1163,7 +1163,9 @@ function retire(){
   }catch(e){}
   if(wasDaily){try{const k="wk_daily_"+wasDaily; if(l.pts>(+localStorage.getItem(k)||0))localStorage.setItem(k,l.pts);}catch(e){}}
   const hofEntry={n:pname,grade:l.grade,pts:l.pts,goals:c.goals,troph:c.trophies.length,bdo:c.ballonDor||0,wc:(c.wc&&c.wc.titles)||0,peak:c.peak||0,seasons,av:pav,natCap:!!c.natCap};
-  if(wasDaily){window._hofPending=hofEntry;} else hofSave(hofEntry); // dailies enter the Hall by invitation only
+  // Regular careers already enter automatically. Daily runs remain opt-in.
+  const hallSaved=!wasDaily&&hofSave(hofEntry);
+  window._hofPending=hallSaved?null:hofEntry;
   window._lastCar=c;
   wipe();
   S=null; hud();
@@ -1179,6 +1181,8 @@ function retire(){
     <div class="grade">${l.grade}</div>
     <p class="center" style="font-weight:700">${l.title}</p>
     <div class="big">${l.pts.toLocaleString()} <span style="font-size:16px;color:var(--muted)">legacy pts</span></div>
+    <button type="button" class="btn alt" style="margin-top:12px" onclick="retirementHall(this)">${retirementHallLabel(hallSaved,wasDaily)}</button>
+    <p class="sub" id="retirement-hall-status" role="status" hidden></p>
     <div style="margin-top:10px">
       <div class="srow"><span>Appearances</span><b>${c.apps}</b></div>
       <div class="srow"><span>Goals / Assists</span><b>${c.goals} / ${c.assists}</b></div>
@@ -1192,7 +1196,6 @@ function retire(){
     <div style="margin-top:8px">${c.clubs.map(n=>`<span class="pill">${n}</span>`).join("")}</div>
     ${shareBtn}
     <button class="btn alt" style="margin-top:${wasDaily?"10px":"14px"}" onclick="showHistory()">📜 Season by season</button>
-    ${wasDaily?`<button class="btn alt" onclick="hofSave(window._hofPending);this.disabled=true;this.innerHTML='🏛 In the Hall ✓'">🏛 Add to Hall of Fame<span class="sub">Immortalise today's run</span></button>`:""}
     <button class="btn" style="background:#7a5cc7" onclick="managerTeaser('${pname.replace(/'/g,"")}')">🧥 Continue as manager<span class="sub">Coming soon — register your interest</span></button>
     <button class="btn gold" onclick="screenStart()">↺ New career — beat ${l.pts.toLocaleString()} pts</button>`);
   S=null;
@@ -1633,7 +1636,31 @@ function avStep(key,dir){
 
 /* ---------------- HALL OF FAME (legends persist forever) ---------------- */
 function hofAll(){try{return JSON.parse(localStorage.getItem("wk_hof")||"[]");}catch(e){return[];}}
-function hofSave(e){try{const h=hofAll();h.unshift(e);localStorage.setItem("wk_hof",JSON.stringify(h.slice(0,50)));}catch(err){}}
+function hofSave(e){
+  if(!e)return false;
+  try{
+    const rows=hofAll();
+    rows.unshift(e);
+    localStorage.setItem("wk_hof",JSON.stringify(rows.slice(0,50)));
+    return true;
+  }catch(err){return false;}
+}
+function retirementHallLabel(saved,daily){
+  if(saved)return '<span>🏛 View in Hall of Fame</span><span class="sub">This player is in your Hall of Fame.</span>';
+  return '<span>🏛 Add to Hall of Fame</span>'+ (daily?'<span class="sub">Immortalise today\'s run</span>':"");
+}
+function retirementHall(button){
+  if(!window._hofPending){showHall();return;}
+  const status=$("retirement-hall-status");
+  if(hofSave(window._hofPending)){
+    window._hofPending=null;
+    button.innerHTML=retirementHallLabel(true,false);
+    status.hidden=true;
+    return;
+  }
+  status.textContent="Couldn’t save this player. Keep this tab open and try again.";
+  status.hidden=false;
+}
 function showHall(){
   const h=hofAll().slice().sort((a,b)=>b.pts-a.pts);
   const rows=h.map((e,ix)=>`<div class="hofrow">${svgAvatar(e.av,44)}
