@@ -56,13 +56,36 @@
   #hud .ovr{font-family:var(--display); font-size:22px; color:#171310; background:var(--gold);
     border:2px solid var(--ink); border-radius:99px; padding:1px 12px;}
   #hud .row2{display:flex; justify-content:space-between; color:var(--muted); font-size:12.5px; margin-top:4px; font-weight:600;}
-  #hud .bars{display:flex; gap:8px; margin-top:10px;}
-  .mini{flex:1;min-width:0;}
-  .mini .lbl span:first-child{overflow-wrap:anywhere;}
-  .mini .lbl{gap:3px;font-size:10px; letter-spacing:.06em; color:var(--ink); font-weight:800; text-transform:uppercase; display:flex; justify-content:space-between;}
-  .mini .track{height:9px; background:var(--paper); border:2px solid var(--ink); border-radius:5px; margin-top:3px; overflow:hidden;}
-  .mini .fill{height:100%; transition:width .6s cubic-bezier(.2,.8,.2,1);}
-  .attrs{display:flex; justify-content:space-between; margin-top:10px; font-size:10.5px; color:var(--muted); font-weight:700; letter-spacing:.04em;}
+  /* Share the card's full width instead of squeezing meters beside the avatar. */
+  #hud .hud-layout{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;}
+  #hud-av{grid-column:1;grid-row:1 / span 2;align-self:start;padding-top:2px;}
+  #hud-body{display:contents;}
+  #hud-body>.row1,#hud-body>.row2{grid-column:2;min-width:0;gap:6px;}
+  #hud-body>.row1{grid-row:1;}
+  #hud-body>.row2{grid-row:2;align-items:baseline;}
+  #hud-body>.row1>.pname,#hud-body>.row2>span:first-child{min-width:0;overflow-wrap:anywhere;}
+  #hud-body>.row2>.money{white-space:nowrap;}
+  #hud-body>.bars,#hud-body>.attrs,#hud-body>.cab,#hud-body>.histlink{grid-column:1 / -1;}
+  #hud .bars{display:grid;gap:8px 10px;margin-top:10px;}
+  #hud .bars--condition{grid-template-columns:repeat(4,minmax(0,1fr));}
+  #hud .bars--approval{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .mini{min-width:0;display:flex;flex-direction:column;gap:3px;}
+  .mini-label{color:var(--ink);font-size:.65rem;font-weight:800;letter-spacing:.025em;
+    line-height:1.22;text-transform:uppercase;overflow-wrap:normal;word-break:normal;}
+  .mini-reading{display:flex;gap:5px;align-items:center;margin-top:auto;}
+  .mini-value{font-size:.69rem;font-weight:800;line-height:1.12;font-variant-numeric:tabular-nums;}
+  .mini .track{flex:1;min-width:0;height:9px;background:var(--paper);border:2px solid var(--ink);
+    border-radius:5px;overflow:hidden;}
+  .mini .fill{height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1);}
+  .attrs{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;margin-top:10px;
+    font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.04em;}
+  .attrs span{white-space:nowrap;}
+  @media(max-width:360px){
+    #hud .bars--condition{grid-template-columns:repeat(2,minmax(0,1fr));}
+    #hud .bars{gap:7px;}
+    #hud .mini-label{letter-spacing:0;}
+    #hud .row2{flex-wrap:wrap;}
+  }
   .attrs b{color:var(--ink); font-size:13px; font-family:var(--display);}
 
   /* ---------- Cards ---------- */
@@ -759,16 +782,17 @@ function hud(){
   const h=$("hud");
   if(!S){h.style.display="none";$("seasonbar").style.display="none";return;}
   h.style.display="block";
-  const bar=(l,v,c)=>`<div class="mini"><div class="lbl"><span>${l}</span><span>${Math.round(v)}</span></div><div class="track"><div class="fill" style="width:${v}%;background:${c}"></div></div></div>`;
+  const bar=(l,v,c)=>`<div class="mini"><span class="mini-label">${l}</span>
+    <div class="mini-reading"><div class="track" aria-hidden="true"><div class="fill" style="width:${v}%;background:${c}"></div></div><span class="mini-value">${Math.round(v)}</span></div></div>`;
   // avatar lives in a stable node so it never re-renders (no blink between weeks)
-  if(!document.getElementById("hud-av")){h.innerHTML=`<div style="display:flex;gap:10px;align-items:flex-start"><div id="hud-av" style="flex:none;padding-top:2px"></div><div id="hud-body" style="flex:1;min-width:0"></div></div>`;}
+  if(!document.getElementById("hud-av")){h.innerHTML=`<div class="hud-layout"><div id="hud-av"></div><div id="hud-body"></div></div>`;}
   const avEl=document.getElementById("hud-av"), avKey=JSON.stringify(S.av||0);
   if(avEl.dataset.k!==avKey){avEl.dataset.k=avKey; avEl.innerHTML=svgAvatar(S.av,46);}
   document.getElementById("hud-body").innerHTML=`
     <div class="row1"><span class="pname">${S.name} <span style="color:var(--muted);font-weight:600;font-size:12px">${POSITIONS[S.pos].label} · ${S.age}y</span></span><span class="ovr">${ovr()}</span></div>
     <div class="row2"><span>${S.club.name} · ${leagueName(S.tier)}</span><span class="money" title="Your personal savings">💰 Bank: ${fmtM(S.money)}</span></div>
-    <div class="bars">${bar("Form",S.form,"var(--green)")}${bar("Fitness",S.fitness,"var(--blue)")}${bar("Morale",S.morale,"#e67e22")}${bar("Fame",S.rep,"var(--gold)")}</div>
-    <div class="bars" style="margin-top:6px">${bar("Fans",S.fan??50,"var(--pink)")}${bar("Manager approval",S.mgr??55,"#7a5cc7")}${bar("Squad approval",S.team??50,"var(--orange)")}</div>
+    <div class="bars bars--condition">${bar("Form",S.form,"var(--green)")}${bar("Fitness",S.fitness,"var(--blue)")}${bar("Morale",S.morale,"#e67e22")}${bar("Fame",S.rep,"var(--gold)")}</div>
+    <div class="bars bars--approval">${bar("Fans",S.fan??50,"var(--pink)")}${bar("Manager approval",S.mgr??55,"#7a5cc7")}${bar("Squad approval",S.team??50,"var(--orange)")}</div>
     <div class="attrs">
       <span>TEC <b>${Math.round(S.attrs.tec)}</b></span><span>PAC <b>${Math.round(S.attrs.pac)}</b></span>
       <span>PHY <b>${Math.round(S.attrs.phy)}</b></span><span>MEN <b>${Math.round(S.attrs.men)}</b></span>
@@ -1590,18 +1614,39 @@ function ach(id){
     document.body.appendChild(d); setTimeout(()=>d.remove(),3800);
   }catch(e){}
 }
-function showAchievements(){
+function mountRecordOverlay(overlay,closeToHome){
+  const previousFocus=document.activeElement;
+  const close=overlay.querySelector("[data-record-close]");
+  const heading=overlay.querySelector("h2");
+  const dismiss=()=>{
+    if(closeToHome){
+      if(window.parent!==window)window.parent.postMessage({type:"wonderkid:close-records"},location.origin);
+      else location.replace("index.html");
+      return;
+    }
+    overlay.remove();
+    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
+  };
+  close.addEventListener("click",dismiss);
+  overlay.onclick=e=>{if(e.target===overlay)dismiss();};
+  overlay.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){e.preventDefault();dismiss();}
+    if(e.key==="Tab"){e.preventDefault();close.focus();}
+  });
+  document.body.appendChild(overlay);
+  heading.focus({preventScroll:true});
+}
+function showAchievements(closeToHome=false){
   const got=achGot();
   const rows=Object.entries(ACH).map(([k,v])=>{
     const has=got.includes(k);
     return `<div class="srow" style="${has?"":"opacity:.45"}"><span>${has?"🏅":"🔒"} <b>${v.t}</b><br><span style="font-size:12px;color:var(--muted)">${has?v.d:(k==="underdog"||k==="perfect"||k==="oldgold"?"???":v.d)}</span></span></div>`;
   }).join("");
   const ov=document.createElement("div"); ov.className="overlay";
-  ov.onclick=e=>{if(e.target===ov)ov.remove();};
-  ov.innerHTML=`<div class="sheet"><h2 style="font-family:var(--display);margin-bottom:4px">🏅 Achievements</h2>
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="achievements-sheet-title"><h2 id="achievements-sheet-title" tabindex="-1" style="font-family:var(--display);margin-bottom:4px">🏅 Achievements</h2>
     <p style="font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:8px">${achCount()} unlocked · kept across every career</p>
-    ${rows}<button class="btn" onclick="this.closest('.overlay').remove()">Close</button></div>`;
-  document.body.appendChild(ov);
+    ${rows}<button type="button" class="btn" data-record-close>Close</button></div>`;
+  mountRecordOverlay(ov,closeToHome);
 }
 
 /* ---------------- AVATARS (artist-drawn layers: skin + shirt + hair) ---------------- */
@@ -1661,18 +1706,17 @@ function retirementHall(button){
   status.textContent="Couldn’t save this player. Keep this tab open and try again.";
   status.hidden=false;
 }
-function showHall(){
+function showHall(closeToHome=false){
   const h=hofAll().slice().sort((a,b)=>b.pts-a.pts);
   const rows=h.map((e,ix)=>`<div class="hofrow">${svgAvatar(e.av,44)}
     <div style="flex:1"><b>${e.n}</b> <span class="pill" style="padding:1px 8px">${e.grade}</span>${e.natCap?" ©":""}
     <br><span style="font-size:11.5px;color:var(--muted);font-weight:600">${(e.pts||0).toLocaleString()} pts · ${e.goals}⚽ · ${e.troph}🏆${e.bdo?` · ${e.bdo}✨`:""}${e.wc?` · ${e.wc}🌍`:""} · peak ${e.peak} · ${e.seasons} ssns</span></div>
     ${ix===0?'<span style="font-size:20px">👑</span>':""}</div>`).join("");
   const ov=document.createElement("div"); ov.className="overlay";
-  ov.onclick=e=>{if(e.target===ov)ov.remove();};
-  ov.innerHTML=`<div class="sheet"><h2 style="font-family:var(--display);margin-bottom:4px">🏛 Hall of Fame</h2>
+  ov.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hall-sheet-title"><h2 id="hall-sheet-title" tabindex="-1" style="font-family:var(--display);margin-bottom:4px">🏛 Hall of Fame</h2>
     <p style="font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:8px">Every retired career, immortalised</p>
-    ${rows || '<p style="margin:10px 0">No legends yet. Retire a career and it’ll appear here.</p>'}<button class="btn" onclick="this.closest('.overlay').remove()">Close</button></div>`;
-  document.body.appendChild(ov);
+    ${rows || '<p style="margin:10px 0">No legends yet. Retire a career and it’ll appear here.</p>'}<button type="button" class="btn" data-record-close>Close</button></div>`;
+  mountRecordOverlay(ov,closeToHome);
 }
 
 /* ---------------- TROPHY CABINET ---------------- */
@@ -1732,6 +1776,8 @@ window.wk={
 /* ---------------- BOOT ---------------- */
 function openGameEntry(){
   if(duelFromLink()) return true;
+  const entry=location.hash;
+  const records=entry==="#hall-of-fame"||entry==="#achievements";
   const action = {
     "#new-career":screenCreate,
     "#continue-career":resumeRegularCareer,
@@ -1739,11 +1785,17 @@ function openGameEntry(){
     "#career-duel":duelSetup,
     "#hall-of-fame":showHall,
     "#achievements":showAchievements
-  }[location.hash];
+  }[entry];
   if(!action) return false;
   history.replaceState(null,"",location.pathname+location.search);
-  screenStart();
-  action();
+  if(records){
+    S=null;hud();
+    stage.replaceChildren();
+    action(true);
+  }else{
+    screenStart();
+    action();
+  }
   return true;
 }
 initTheme();

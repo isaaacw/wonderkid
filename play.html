@@ -139,6 +139,11 @@
     if (gameFrame.getAttribute('src') !== target) gameFrame.src = target;
     if (shortcut) history.replaceState(null, '', location.pathname + location.search);
   }
+  window.addEventListener('message',event=>{
+    if(event.origin===location.origin&&event.source===gameFrame.contentWindow&&event.data?.type==="wonderkid:close-records"){
+      location.replace("index.html");
+    }
+  });
   gameFrame.addEventListener('load', fitGameToContent);
   window.addEventListener('hashchange', showGameEntry);
   showGameEntry();

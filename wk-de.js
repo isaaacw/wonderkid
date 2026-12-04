@@ -121,7 +121,7 @@ window.WK_DE = [
   ["Form","Form"],
   ["Fitness","Fitness"],
   ["Morale","Moral"],
-  ["Fame","Bekanntheit"],
+  ["Fame","Ruhm"],
   ["Fans","Fans"],
   ["Gaffer","Trainer"],
   ["Squad","Kader"],
