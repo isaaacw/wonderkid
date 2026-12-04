@@ -142,6 +142,7 @@ function showDuelTraining() {
     <p>Choose your training focus:</p>${trainBtns()}`);
 }
 function resumeDuel() {
+  window.WKAnalytics?.language();
   if (S.duelReview) { window._lastRes=S.duelReview; renderReview(S.duelReview); return; }
   if (S.phase==="training") { showDuelTraining(); return; }
   if (S.pendingEvent) { showEvent(EVENTS.find(e=>e.id===S.pendingEvent)); return; }
@@ -161,6 +162,7 @@ function duelEnd() {
   r.own=duelSnapshot(true);
   delete r.save;
   if (!duelWrite(d,r)) { alert(window.WKLocale?.t("Couldn’t save this result. Keep this tab open and try again.")??"Couldn’t save this result. Keep this tab open and try again."); return; }
+  window.WKAnalytics?.finish(S);
   duelLobby(d);
 }
 function duelCheckpoint(phase) {

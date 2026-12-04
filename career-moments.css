@@ -1,0 +1,18 @@
+.wk-mm-pitch{display:block;width:100%;height:auto;border:var(--line);border-radius:9px;margin-bottom:10px}
+.wk-mm-board{background:#25202b;color:#fff9e9;border-radius:10px;margin:10px 0;padding:8px 7px;text-align:center}
+.wk-mm-teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center;font-weight:800;font-size:.92rem;overflow-wrap:anywhere}
+.wk-mm-score{font:clamp(26px,7vw,45px)/1 var(--display);white-space:nowrap;letter-spacing:-.04em}
+.wk-mm-phase,.wk-mm-venue{font-size:.79rem;font-weight:800;color:#ffd182;letter-spacing:.045em}
+.wk-mm-venue{font-size:.74rem;color:#f5ead4;margin-top:4px}
+.wk-mm-actions{display:flex;gap:7px;flex-wrap:wrap}
+.wk-mm-actions>.btn{flex:1 1 125px;min-height:44px;margin:0;text-align:center}
+.wk-mm-actions>.btn[hidden]{display:none}
+.wk-mm-feed{list-style:none;padding:0;margin:9px 0 0}
+.wk-mm-feed:empty{display:none}
+.wk-mm-feed>li{display:flex;gap:8px;align-items:baseline;border-bottom:1px solid var(--dash);padding:5px 2px}
+.wk-mm-feed>li>span:first-child{flex:none;min-width:32px;font-weight:800;font-variant-numeric:tabular-nums}
+.wk-mm-contribution{border-radius:5px;background:#dcebcf;color:#22422d;padding:1px 6px;font-weight:800}
+#cup-penalty .kick-field svg{max-height:340px}
+#cup-penalty .kick-score{min-height:31px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+#cup-penalty .kick-score span{overflow-wrap:anywhere}
+#cup-penalty .kick-score b{font-size:1rem}

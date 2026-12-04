@@ -1,0 +1,8 @@
+.wk-metrics-panel[hidden]{display:none}
+.wk-metrics-panel{position:fixed;z-index:1000;inset:auto 12px max(12px,env(safe-area-inset-bottom)) auto;box-sizing:border-box;width:min(390px,calc(100% - 24px));padding:15px;background:#fff9ec;border:2px solid #211b19;border-radius:12px;box-shadow:4px 4px #211b19;color:#211b19;font:14px/1.4 Archivo,Arial,sans-serif;text-align:left}
+.wk-metrics-panel strong{font-size:16px}.wk-metrics-panel p{margin:5px 0 12px;font-size:14px;color:#43392c}
+.wk-metrics-buttons{display:flex;flex-wrap:wrap;gap:8px}.wk-metrics-panel button,.wk-metrics-settings{font:inherit;min-height:44px;cursor:pointer;color:#211b19}
+.wk-metrics-panel button{padding:6px 9px;border:1px solid #211b19;border-radius:5px;background:#fff9ec;font-weight:700}
+.wk-metrics-settings{margin-inline-start:12px;border:0;background:none;text-decoration:underline}
+.wk-metrics-buttons button:focus-visible,.wk-metrics-settings:focus-visible{outline:3px solid #2478ac;outline-offset:2px}
+.wk-metrics-settings{color:inherit}

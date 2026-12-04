@@ -26,7 +26,7 @@ function maybeQueueCupPenalty(cup,winChance,apps){
   const opponent=possible.length ? pick(possible) : "The opposition";
   const keeperRoll=RNG();
   S.pendingCupPenalty={
-    cup,opponent,keeper:keeperRoll<.4?"left":keeperRoll<.6?"middle":"right",
+    format:"shootout",cup,opponent,keeper:keeperRoll<.4?"left":keeperRoll<.6?"middle":"right",
     simRoll:RNG(), shootoutWin:RNG()<clamp(.25+.5*winChance,.28,.72)
   };
   return true;
@@ -51,7 +51,7 @@ function settleCupPenalty(shot,simulated=false){
   if(scored)S.fan=clamp((S.fan??50)+3,0,100);
   p.result={shot,simulated,won};
   const shotCopy={goal:"You buried the penalty.",saved:"The keeper saved it.",high:"Your shot sailed over.",weak:"The shot was too soft and the keeper held it.",wide:"You sent it wide."};
-  p.block.cupNotes.push("🏆 "+p.cup+" final: "+shotCopy[shot]+" "+(scored?"2–1 at full time.":won?"Your club won the shootout.":"Your club lost the shootout."));
+  p.block.cupNotes.push("🏆 "+p.cup+" final: "+shotCopy[shot]+" "+(scored&&p.format!=="shootout"?"2–1 at full time.":won?"Your club won the shootout.":"Your club lost the shootout."));
   save(); // commit before animation so reload cannot change the outcome
   return p.result;
 }
@@ -59,22 +59,32 @@ function continueCupPenalty(){
   const p=S?.pendingCupPenalty;
   if(!p?.result)return;
   const block=p.block;
-  if(S.phase==="leagueReport"&&block.fixtures)S.lastLeagueBlock=block;
+  const report=S.lastLeagueBlock;
+  if(S.phase==="leagueReport"&&block.fixtures){
+    // After JSON save/load the block stored on the pending penalty is a
+    // separate object from lastLeagueBlock; retain the note just committed.
+    const chosen=report?.moments?.[report.momentIndex||0];
+    if(chosen?.pending)block.momentIndex=(report.momentIndex||0)+1;
+    S.lastLeagueBlock=block;
+  }
   delete S.pendingCupPenalty;
   save();
-  renderMatchBlock(block);
+  if(S.lastLeagueBlock===block)showRegularLeagueBlock();
+  else renderMatchBlock(block);
 }
 function showCupPenalty(){
   const p=S?.pendingCupPenalty;
   if(!p)return;
-  const club=penaltySafe(S.club.name),opponent=penaltySafe(p.opponent),cup=penaltySafe(p.cup);
-  const score=p.result?.shot==="goal"?"2–1":"1–1";
+  const club=penaltySafe(S.club.name),opponent=penaltySafe(p.opponent);
+  const shootout=p.format==="shootout";
+  const score=shootout?"1–1":p.result?.shot==="goal"?"2–1":"1–1";
   const result=p.result;
+  const t=(s,vars)=>penaltySafe(wkMomentText(s,vars));
   const shotTitles={goal:"Goal! Cup winners.",saved:"Saved.",high:"Over the bar.",weak:"Too soft.",wide:"Wide."};
-  const follow=result ? (result.shot==="goal"?"Your winning kick makes it 2–1 at full time.":result.won?"It stayed 1–1, but your club won the shootout.":"It stayed 1–1 and your club lost the shootout.") : "";
+  const follow=result ? (result.shot==="goal"&&!shootout?"Your winning kick makes it 2–1 at full time.":result.won?"It stayed 1–1, but your club won the shootout.":"It stayed 1–1 and your club lost the shootout.") : "";
   const outcome=result
-    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2><p>${result.simulated?"Simulated kick. ":""}${follow}</p><button class="btn" onclick="continueCupPenalty()">Continue to match block</button>`
-    : `<h2 id="kick-heading">One kick to go ahead</h2><p>Pick your spot, then hit Strike when the marker is in the green.</p>
+    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2><p>${result.simulated?"Simulated kick. ":""}${t(follow)}</p><button class="btn" onclick="continueCupPenalty()">${t("Continue to match block")}</button>`
+    : `<h2 id="kick-heading">${t(shootout?"The shootout is yours to finish":"One kick to go ahead")}</h2><p>Pick your spot, then hit Strike when the marker is in the green.</p>
        <div class="kick-aims" role="group" aria-label="Shot direction">
         <button type="button" class="btn alt" data-kick-aim="left" aria-pressed="false">Left</button>
         <button type="button" class="btn alt" data-kick-aim="middle" aria-pressed="false">Middle</button>
@@ -84,7 +94,7 @@ function showCupPenalty(){
        <div class="kick-controls"><button type="button" class="btn" id="kick-strike" disabled>Strike</button><button type="button" class="btn alt" id="kick-simulate">Simulate</button></div>
        <p class="kick-help" id="kick-status" role="status">The bar starts after you choose a direction.</p>`;
   card(`<section id="cup-penalty" aria-labelledby="kick-heading">
-    <div class="kicker">${cup} final · ${result?"Full time":"89th minute"}</div>
+    <div class="kicker">${t("{cup} final",{cup:p.cup})} · ${t(result?"Full time":shootout?"Penalties":"89th minute")}</div>
     <div class="kick-field"><div class="kick-score"><span>${club}</span><b>${score}</b><span>${opponent}</span></div>${PENALTY_PITCH}</div>
     ${outcome}</section>`);
   const host=$("cup-penalty");
@@ -98,7 +108,14 @@ function bindCupPenalty(host,p){
   const status=host.querySelector("#kick-status"), w=penaltyWindow();
   const targets={left:[170,118],middle:[310,103],right:[450,118]};
   zone.style.left=(w.min*100)+"%";zone.style.width=((w.max-w.min)*100)+"%";
-  let aim=null,start=0,frame=0,locked=false;
+  let aim=null,start=0,frame=0,locked=false,idle=0;
+  const keeper=host.querySelector("#keeper"), reduce=matchMedia("(prefers-reduced-motion: reduce)").matches, idleStart=performance.now();
+  function shift(now){
+    if(locked||!host.isConnected||reduce)return;
+    keeper.style.transform=`translate(${Math.sin((now-idleStart)/360)*30}px,${-Math.abs(Math.sin((now-idleStart)/200))*4}px)`;
+    idle=requestAnimationFrame(shift);
+  }
+  if(!reduce)idle=requestAnimationFrame(shift);
   const measure=now=>{const v=(Math.max(0,now-start)/1000*w.speed)%2;return v<=1?v:2-v;};
   const tick=now=>{
     if(locked||!host.isConnected)return;
@@ -116,12 +133,14 @@ function bindCupPenalty(host,p){
   }));
   function kick(simulated){
     if(locked||(!simulated&&!aim)||p.result||S?.pendingCupPenalty!==p)return;
-    locked=true;cancelAnimationFrame(frame);strike.disabled=simulate.disabled=true;
+    locked=true;cancelAnimationFrame(frame);cancelAnimationFrame(idle);strike.disabled=simulate.disabled=true;
+    window.WKAnalytics?.moment?.(simulated?"skip":"watch","shootout");
     aims.forEach(b=>b.disabled=true);
-    const direction=aim||"middle";
+    let direction=aim||"middle";
     let shot, timing;
     if(simulated){
       shot=p.simRoll<.58+.23*penaltySkill()?"goal":"saved";
+      direction=shot==="saved"?p.keeper:p.keeper==="right"?"left":"right";
       timing=(w.min+w.max)/2;
     }else{
       timing=measure(performance.now());
@@ -133,7 +152,7 @@ function bindCupPenalty(host,p){
     }
     settleCupPenalty(shot,simulated);
     status.textContent="The shot is on its way.";
-    if(matchMedia("(prefers-reduced-motion: reduce)").matches||typeof host.querySelector("#ball").animate!=="function"){
+    if(reduce||typeof host.querySelector("#ball").animate!=="function"){
       showCupPenalty();return;
     }
     const [x,y]=targets[direction], kx=targets[p.keeper][0]-310;
@@ -144,8 +163,9 @@ function bindCupPenalty(host,p){
       {offset:.62,transform:`translate(${(endX-310)*.62}px,${(endY-256)*.76-16}px) scale(.78)`},
       {transform:`translate(${endX-310}px,${endY-256}px) scale(.63)`}
     ],{duration:540,fill:"forwards",easing:"ease-out"});
-    host.querySelector("#keeper").animate([{transform:"translateX(0)"},{transform:`translateX(${kx}px) rotate(${kx<0?-48:kx>0?48:0}deg)`}],{duration:470,fill:"forwards",easing:"ease-out"});
-    ball.finished.then(()=>{if(host.isConnected&&S?.pendingCupPenalty===p)showCupPenalty();},()=>{if(host.isConnected&&S?.pendingCupPenalty===p)showCupPenalty();});
+    keeper.animate([{transform:keeper.style.transform||"translateX(0)"},{transform:`translateX(${kx}px) rotate(${kx<0?-48:kx>0?48:0}deg)`}],{duration:470,fill:"forwards",easing:"ease-out"});
+    const after=()=>{if(host.isConnected&&S?.pendingCupPenalty===p)showCupPenalty();};
+    ball.finished.then(()=>setTimeout(after,300),after);
   }
   strike.addEventListener("click",()=>kick(false));
   simulate.addEventListener("click",()=>kick(true));

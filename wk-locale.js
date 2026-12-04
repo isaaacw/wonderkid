@@ -102,6 +102,7 @@
     document.querySelectorAll('[data-wk-language]').forEach(n => { n.value = locale; });
     if (displayTitle) document.title = translate(displayTitle);
     if (document.body) walk(document.body);
+    window.WKAnalytics?.language();
   }
   function loadPack(next) {
     const spec=locales[next];

@@ -1,0 +1,25 @@
+.wk-ceremony-art{border:2px solid #342633;border-radius:11px;overflow:hidden;background:#302337;margin:8px 0}
+.wk-ceremony-art svg{display:block;width:100%;height:auto}
+.wk-ceremony-focus{background:radial-gradient(ellipse at 83% 5%,#754836,transparent 64%),#2b2331;color:#fff5e3;border-radius:10px;padding:13px 15px;min-height:108px;margin:10px 0}
+.wk-ceremony-focus p{color:#ffd47e;font-size:.8rem;font-weight:800;margin:0 0 3px;text-transform:uppercase;letter-spacing:.08em}
+.wk-ceremony-focus>strong{display:block;font:clamp(1.3rem,5vw,2rem)/1.12 var(--display,Archivo,Arial,sans-serif);overflow-wrap:anywhere}
+.wk-ceremony-focus>span{display:block;color:#fcdfab;margin-top:6px;font-size:.92rem}
+.wk-ceremony-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.wk-ceremony-controls .btn{width:100%;min-height:44px;margin:0}
+.wk-ceremony-controls .btn:only-child,.wk-ceremony-controls .btn:first-child:nth-last-child(2):has(+[hidden]){grid-column:1/-1}
+.wk-ceremony-controls [hidden],.wk-ceremony-outside[hidden]{display:none}
+.wk-ceremony-list{list-style:none;padding:0;margin:11px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 9px}
+.wk-ceremony-list li{padding:5px 4px;font-size:13px;border-bottom:1px solid var(--dash,#d9c8b2);min-width:0;overflow-wrap:anywhere}
+.wk-ceremony-list li>span:last-child{display:block;color:var(--muted,#574d45);font-size:12px}
+.wk-ceremony-rank{margin-right:4px;font-weight:800;color:#832b57}
+.wk-ceremony-you,.wk-ceremony-outside{background:#f7df9f;border-radius:5px}
+.wk-ceremony-outside{padding:6px 8px}
+.wk-reveal-name{animation:wk-ceremony-reveal .45s ease-out both}
+@keyframes wk-ceremony-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(max-width:340px){.wk-ceremony-controls{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.wk-reveal-name{animation:none}}
+.wk-ceremony-case{border-top:1px solid var(--dash,#d9c8b2);padding-top:9px;margin:10px 0}
+.wk-ceremony-case h3{font-size:1rem;margin:0 0 4px}
+.wk-ceremony-case p,.wk-ceremony-case ul{margin:3px 0;font-size:.9rem}
+.wk-ceremony-case ul{padding-inline-start:1.2rem}
+.wk-ceremony-case ul:empty{display:none}

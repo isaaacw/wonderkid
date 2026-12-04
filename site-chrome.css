@@ -1,0 +1,23 @@
+/* The same entrance and matchday masthead, whether arriving or playing. */
+:root{
+  --wk-cream:#f6eddb;--wk-paper:#fff9ec;--wk-ink:#1c1815;--wk-rose:#ae3e76;
+  --wk-rule:#cdbda4;--wk-outline:2px solid var(--wk-ink);
+  --wk-livery:linear-gradient(90deg,#e879a7 0 20%,#f38855 20% 40%,#ffcd65 40% 60%,#75aed1 60% 80%,#539060 80%);
+}
+.wk-site-stripe{height:7px;background:var(--wk-livery)}
+.wk-site-width{max-width:1330px;padding-inline:46px;margin-inline:auto;width:100%}
+.wk-site-top.top{display:flex;align-items:center;justify-content:space-between;gap:3px 12px;flex-wrap:wrap;min-height:74px;height:auto;border-bottom:var(--wk-outline)}
+.wk-site-top .brand{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--wk-ink);font:23px 'Archivo Black',Arial,sans-serif;letter-spacing:-1.1px;text-decoration:none;white-space:nowrap}
+.wk-site-top .brand img{width:38px;height:38px;border-radius:50%;border:var(--wk-outline)}
+.wk-site-top .brand span span{color:var(--wk-rose)}
+.wk-site-top .guide-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;text-underline-offset:3px}
+.wk-site-top .wk-language select{background:var(--wk-paper)}
+.wk-site-top :is(a,select):focus-visible{outline:3px solid #425f94;outline-offset:3px}
+@media(max-width:620px){
+  .wk-site-width{padding-inline:17px}
+  .wk-site-top.top{min-height:55px;padding-block:3px}
+  .wk-site-top .brand{font-size:20px;gap:6px}
+  .wk-site-top .brand img{width:29px;height:29px}
+  .wk-site-top .guide-link{display:none}
+}
+@media(max-width:380px){.wk-site-top .wk-language select{max-width:130px}}
