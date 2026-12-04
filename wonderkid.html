@@ -163,6 +163,8 @@
     justify-content:center; z-index:30; padding:16px;}
   .sheet{max-height:82vh; overflow:auto; width:min(440px,94vw); background:var(--card); border:var(--line);
     box-shadow:var(--shadow); border-radius:14px; padding:18px;}
+  .record-page{width:100%; max-height:none; overflow:visible;}
+  .record-page .hofrow>div{min-width:0; overflow-wrap:anywhere;}
   .hrow{display:grid; grid-template-columns:34px 1fr 42px 42px 40px 34px; gap:4px; font-size:12px;
     font-weight:600; padding:5px 0; border-bottom:2px dashed var(--dash); align-items:center;}
   .hrow.hhead{color:var(--muted); font-size:9.5px; letter-spacing:.07em; font-weight:800;}
@@ -1719,6 +1721,21 @@ function mountRecordOverlay(overlay,closeToHome){
     overlay.remove();
     if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
   };
+  if(closeToHome){
+    // The Play embed measures #app; fixed overlays do not contribute to that
+    // height. Shortcut entries are full pages and use the outer page scroll.
+    const page=overlay.firstElementChild;
+    page.classList.add("record-page");
+    page.setAttribute("role","region");
+    page.removeAttribute("aria-modal");
+    close.addEventListener("click",dismiss);
+    page.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){e.preventDefault();dismiss();}
+    });
+    stage.replaceChildren(page);
+    heading.focus({preventScroll:true});
+    return;
+  }
   close.addEventListener("click",dismiss);
   overlay.onclick=e=>{if(e.target===overlay)dismiss();};
   overlay.addEventListener("keydown",e=>{
