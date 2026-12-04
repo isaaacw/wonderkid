@@ -10,15 +10,50 @@ function careerFixtureHash(s){
   for(let i=0;i<s.length;i++)hash=Math.imul(hash^s.charCodeAt(i),16777619);
   return hash>>>0;
 }
+function careerEliteDomesticClubs(country){
+  const domestic=Object.values(WK_WORLDS).find(w=>w.country===country);
+  const nationals=CLUB_NAMES[4].filter(name=>T4_INFO[name]===country);
+  const extra=domestic?[...domestic.clubs[3],...domestic.clubs[2]]:WK_ELITE_LOCAL[country]||[];
+  return [...nationals,...extra];
+}
+function careerCupOpponents(kind){
+  const club=S.club.name;
+  const possible=kind==="ec"
+    ? (S.tier===4?CLUB_NAMES[4].filter(name=>T4_INFO[name]!==T4_INFO[club]):CLUB_NAMES[4])
+    : S.tier===4?careerEliteDomesticClubs(T4_INFO[club])
+    : WK_WORLDS[S.world]?.clubs[S.tier]??CLUB_NAMES[S.tier];
+  return [...new Set(possible)].filter(name=>name!==club);
+}
+// Some saves already have a geographically impossible matchup queued. Repair
+// the opponent at the next reveal, without rerolling score, kick or trophies.
+function repairCareerCupOpponent(block,m){
+  const pending=S.pendingCupPenalty;
+  if(!m&&!pending)return;
+  const kind=m?.kind??"dc", clubs=careerCupOpponents(kind);
+  let changed=false;
+  if(kind==="dc"&&pending&&!clubs.includes(pending.opponent)){
+    const replacement=wkMomentCupOpponent("dc");
+    if(pending.opponent!==replacement){pending.opponent=replacement;changed=true;}
+  }
+  if(m&&!clubs.includes(m.them)){
+    const replacement=m.pending&&pending?pending.opponent:wkMomentCupOpponent(kind);
+    if(m.them!==replacement){m.them=replacement;changed=true;}
+  }
+  if(kind==="dc"&&pending){
+    // On reload these two saved block snapshots can be independent objects.
+    const blocks=new Set([block,S.lastLeagueBlock,pending.block]);
+    for(const savedBlock of blocks){
+      const queued=savedBlock?.moments?.find(x=>x.kind==="dc"&&x.pending);
+      if(queued&&queued.them!==pending.opponent){queued.them=pending.opponent;changed=true;}
+    }
+  }
+  if(changed)save();
+}
 function careerLeagueOpponents(){
   const tier=S.tier, league=LEAGUES[tier], local=WK_WORLDS[S.world];
   let pool, clubKey=S.club.name;
   if(tier===4){
-    const country=T4_INFO[S.club.name];
-    const domestic=Object.values(WK_WORLDS).find(w=>w.country===country);
-    const nationals=CLUB_NAMES[4].filter(n=>T4_INFO[n]===country);
-    const extra=domestic ? [...domestic.clubs[3],...domestic.clubs[2]] : WK_ELITE_LOCAL[country] || WK_ELITE_LOCAL.Italy;
-    pool=[...nationals,...extra].map(name=>({name,key:name}));
+    pool=(T4_INFO[S.club.name]?careerEliteDomesticClubs(T4_INFO[S.club.name]):WK_ELITE_LOCAL.Italy).map(name=>({name,key:name}));
   }else{
     // Name sets share rating slots. Use those same slots, not the localized
     // spellings, for the fixture order, venues and synthetic opponent ratings.

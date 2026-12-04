@@ -15,3 +15,18 @@ assert.equal(player.filter(e=>e.key==="You assisted!").length,2);
 assert.ok(player.filter(e=>e.team==="them").every(e=>e.key!=="You scored!"&&e.key!=="You assisted!"));
 assert.equal(wkMomentHash("test"),wkMomentHash("test"));
 console.log("Match timelines preserve fixtures, extra-time scores and player contributions.");
+
+const {wkCupWinnersMarkup}=require("../career-moments");
+const cup=(kind,won,decider)=>make(1,1,{kind,won,decider,cup:"Club Cup",us:"<Club & Co.>"});
+for(const kind of ["dc","ec"]){
+  const slide=wkCupWinnersMarkup(cup(kind,true,"pens"));
+  assert.match(slide,/Cup winners!/);
+  assert.match(slide,/Won on penalties/);
+  assert.match(slide,/<strong class="wk-mm-score">1–1<\/strong>/);
+  assert.match(slide,/&lt;Club &amp; Co\.&gt; lift the trophy\./);
+  assert.match(slide,/class="wk-cw-trophy"/);
+  assert.equal(wkCupWinnersMarkup(cup(kind,false,"pens")),"");
+  assert.equal(wkCupWinnersMarkup(cup(kind,null,"pens")),"");
+}
+assert.equal(wkCupWinnersMarkup(cup("league",true)),"");
+assert.equal(wkCupWinnersMarkup(cup("wc",true)),"");

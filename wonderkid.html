@@ -518,13 +518,16 @@ const EVENTS = [
 /* ---------------- ENGINE ---------------- */
 const WEEKS = 8; // match blocks per season (each ≈ 4 matches)
 
+function ageDeclineDelay(){return S.daily||S.duel?0:1;}
 function trainingGain(){
   const a=S.attrs;
-  // ageing: pace goes first, then the body, then the touch — peak is ~27-29
-  if(S.age>=30){
+  // Pace goes first, then physique, then technique. Regular Career
+  // keeps its peak for one more season; shared runs keep the original curve.
+  const declineAge=S.age-ageDeclineDelay();
+  if(declineAge>=30){
     a.pac=clamp(a.pac-rnd(0.35,0.9),20,100);
-    if(S.age>=33)a.phy=clamp(a.phy-rnd(0.3,0.8),20,100);
-    if(S.age>=35)a.tec=clamp(a.tec-rnd(0.15,0.45),20,100);
+    if(declineAge>=33)a.phy=clamp(a.phy-rnd(0.3,0.8),20,100);
+    if(declineAge>=35)a.tec=clamp(a.tec-rnd(0.15,0.45),20,100);
   }
   const lateCap = S.traits.includes("late") ? 30 : 27;
   const growth = S.age<=20 ? 2.6 : S.age<=23 ? 1.7 : S.age<=lateCap ? 1.0 : (S.age<=lateCap+2?0.35:0);
@@ -670,11 +673,12 @@ function seasonEnd(){
     if(S.tier<3)S.flags.promo=true; // champions go up (the elite leagues you reach by transfer only)
   }
   if(res.pos>=18&&S.tier>0&&S.tier<4)S.flags.releg=true; // bottom three go down (elite giants don't drop)
-  // awards
-  if(avg>7.3&&S.ssn.goals>=15&&S.pos!=="CB"){res.awards.push("League Top Scorer"); S.rep=clamp(S.rep+5,0,100);}
-  if(avg>7.5){res.awards.push("Team of the Season"); S.rep=clamp(S.rep+4,0,100);}
-  if(avg>7.7&&S.ssn.apps>=18&&S.age>=23){res.awards.push("⭐ League Player of the Season"); S.rep=clamp(S.rep+5,0,100);}
-  else if(avg>7.4&&S.ssn.apps>=16&&S.age<=22){res.awards.push("🌟 Young Player of the Season"); S.rep=clamp(S.rep+4,0,100);}
+  // Regular careers ask for a slightly stronger season; keep seeded shared awards exactly as before.
+  const sharedAwards=!!(S.daily||S.duel);
+  if(avg>(sharedAwards?7.3:7.35)&&S.ssn.goals>=(sharedAwards?15:16)&&S.pos!=="CB"){res.awards.push("League Top Scorer"); S.rep=clamp(S.rep+5,0,100);}
+  if(avg>(sharedAwards?7.5:7.55)&&(sharedAwards||S.ssn.apps>=15)){res.awards.push("Team of the Season"); S.rep=clamp(S.rep+4,0,100);}
+  if(avg>(sharedAwards?7.7:7.8)&&S.ssn.apps>=(sharedAwards?18:20)&&S.age>=23){res.awards.push("⭐ League Player of the Season"); S.rep=clamp(S.rep+5,0,100);}
+  else if(avg>(sharedAwards?7.4:7.5)&&S.ssn.apps>=(sharedAwards?16:18)&&S.age<=22){res.awards.push("🌟 Young Player of the Season"); S.rep=clamp(S.rep+4,0,100);}
   // (Ballon d'Or vote happens after the cups are decided — see below)
   // relationship season drift
   if(res.pos<=4)S.fan=clamp((S.fan??50)+3,0,100);
@@ -825,7 +829,7 @@ function hud(){
     <div class="row1"><span class="pname">${S.name} <span style="color:var(--muted);font-weight:600;font-size:12px">${POSITIONS[S.pos].label} · ${S.age}y</span></span><span class="ovr">${ovr()}</span></div>
     <div class="row2"><span>${S.club.name} · ${leagueName(S.tier)}</span><span class="money" title="Your personal savings">💰 Bank: ${fmtM(S.money)}</span></div>
     <div class="bars bars--condition">${bar("Form",S.form,"var(--green)")}${bar("Fitness",S.fitness,"var(--blue)")}${bar("Morale",S.morale,"#e67e22")}${bar("Fame",S.rep,"var(--gold)")}</div>
-    <div class="bars bars--approval">${bar("Fans",S.fan??50,"var(--pink)")}${bar("Manager approval",S.mgr??55,"#7a5cc7")}${bar("Squad approval",S.team??50,"var(--orange)")}</div>
+    <div class="bars bars--approval">${bar("Fan approval",S.fan??50,"var(--pink)")}${bar("Manager approval",S.mgr??55,"#7a5cc7")}${bar("Squad approval",S.team??50,"var(--orange)")}</div>
     <div class="attrs">
       <span>TEC <b>${Math.round(S.attrs.tec)}</b></span><span>PAC <b>${Math.round(S.attrs.pac)}</b></span>
       <span>PHY <b>${Math.round(S.attrs.phy)}</b></span><span>MEN <b>${Math.round(S.attrs.men)}</b></span>
@@ -839,7 +843,7 @@ function hud(){
   $("sb-fill").style.width=(S.week/WEEKS*100)+"%";
   // career arc: roughly age 16 → 38
   $("cb-fill").style.width=clamp(((S.age-16)+S.week/WEEKS)/22*100,2,100)+"%";
-  $("cb-phase").textContent=(S.age<19?"Prospect":S.age<24?"Breakthrough":S.age<30?"PRIME":S.age<34?"Veteran":"Twilight")+" · age "+S.age;
+  $("cb-phase").textContent=(S.age<19?"Prospect":S.age<24?"Breakthrough":S.age<30+ageDeclineDelay()?"PRIME":S.age<34?"Veteran":"Twilight")+" · age "+S.age;
 }
 function card(html){
   const duelNav=S?.duel ? '<button class="btn alt" onclick="duelLobby(S.duel)">Career Duel hub</button>' :

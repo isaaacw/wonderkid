@@ -22,6 +22,18 @@ assert.ok(race({...season,overall:98,league:false,domestic:false,european:false}
 assert.equal(race({...season,league:false,domestic:false,european:false,world}).rank,1);
 assert.ok(A.evaluate({...season,world}).score>A.evaluate({...season,world:{...world,gball:false,gb:false}}).score);
 assert.equal(race({...season,tier:1}),null);
+const field=[...rivals,{n:'Danilo',q:94,wins:1,club:'B'}];
+const withField=input=>A.rankRace(input,{rivals:field,clubs,rng:()=>.5,player:actor});
+const fringe={...season,avg:7.2,apps:25,goals:16,assists:6,domestic:false,european:false,awards:[]};
+const narrowlyOut=withField(fringe);
+assert.equal(narrowlyOut.rank,11);
+assert.equal(narrowlyOut.board.some(entry=>entry.you),false);
+const narrowlyIn=withField({...fringe,avg:7.4});
+assert.equal(narrowlyIn.rank,10);
+assert.equal(narrowlyIn.board[9].you,true);
+assert.equal(withField(season).rank,1);
+assert.equal(withField({...season,league:false,domestic:false,european:false,world}).rank,1);
+
 
 const cut=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 const ctx=vm.createContext({
@@ -59,3 +71,21 @@ for(const mode of ['daily','duel']){
  assert.equal(r.bdoCase,undefined);
 }
 console.log('Career ballot weighting, reserve/rating limits, World Cup award window and unchanged shared vote path passed.');
+
+function leagueAwards({age=25,avg,apps,goals=0,mode}){
+  const ssn={apps,goals,assists:0,rsum:avg*apps,tp:55,gp:32};
+  ctx.S=state({age,ssn,...(mode?{[mode]:{}}:{})});
+  return [...ctx.seasonEnd().awards].filter(a=>a!=="🏆 BALLON D'OR"&&!a.startsWith("Ballon d'Or:"));
+}
+for(const mode of ['daily','duel']){
+  assert.deepEqual(leagueAwards({avg:7.75,apps:19,goals:15,mode}),['League Top Scorer','Team of the Season','⭐ League Player of the Season']);
+  assert.deepEqual(leagueAwards({age:22,avg:7.45,apps:16,mode}),['🌟 Young Player of the Season']);
+  assert.deepEqual(leagueAwards({avg:7.7,apps:8,mode}),['Team of the Season']);
+}
+assert.deepEqual(leagueAwards({avg:7.75,apps:19,goals:15}),['Team of the Season']);
+assert.deepEqual(leagueAwards({avg:7.79,apps:20,goals:16}),['League Top Scorer','Team of the Season']);
+assert.deepEqual(leagueAwards({avg:7.9,apps:19}),['Team of the Season']);
+assert.deepEqual(leagueAwards({avg:7.9,apps:20,goals:16}),['League Top Scorer','Team of the Season','⭐ League Player of the Season']);
+assert.deepEqual(leagueAwards({age:22,avg:7.45,apps:16}),[]);
+assert.deepEqual(leagueAwards({age:22,avg:7.54,apps:18}),['🌟 Young Player of the Season']);
+assert.deepEqual(leagueAwards({avg:7.7,apps:8}),[]);

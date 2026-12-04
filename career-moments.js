@@ -8,7 +8,7 @@ function wkMomentHash(value){
   return n>>>0;
 }
 function wkMomentCupOpponent(kind){
-  const clubs=kind==="dc"?(WK_WORLDS[S.world]?.clubs[S.tier]||CLUB_NAMES[S.tier]):CLUB_NAMES[4];
+  const clubs=careerCupOpponents(kind);
   const others=(clubs||[]).filter(c=>c!==S.club.name);
   return others.length?others[wkMomentHash(kind+"|"+S.club.name+"|"+S.season)%others.length]:wkMomentText("The opposition");
 }
@@ -93,8 +93,62 @@ function wkMomentResult(m){
   return m.won?"You won the final.":"You lost the final.";
 }
 function wkMomentHTML(text){return String(text).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-const wkMomentPitch='<svg class="wk-mm-pitch" viewBox="0 0 660 125" aria-hidden="true"><path fill="#382e42" d="M0 0h660v125H0z"/><path fill="#77536b" d="M0 31h660v39H0z"/><path d="M0 42h660m-660 13h660" fill="none" stroke="#ca8a8d" opacity=".55" stroke-width="2" stroke-dasharray="4 8"/><path fill="#4f7455" d="M0 70h660v55H0z"/><path d="M0 113h660M199 70l-41 55m300-55 42 55m-169-55v55" fill="none" stroke="#dfdfab" opacity=".63" stroke-width="1.6"/><path d="M50 70V18m560 52V18" stroke="#241c2b" stroke-width="5"/><path fill="#ffe09e" d="M25 12h50v11H25zm560 0h50v11h-50z"/><path fill="#ffe09e" opacity=".19" d="M26 23h48l115 86H0zm560 0h48l26 86H471Z"/><path d="M290 86V65h80v21m-79-21 13 6h54l11-6m-11 6v15" stroke="#f7ebc6" stroke-width="2" fill="none"/></svg>';
-function renderCareerMoment(m,onContinue){
+const wkMomentPitch=`<svg class="wk-mm-pitch" viewBox="0 0 660 125" aria-hidden="true">
+  <path fill="#382e42" d="M0 0h660v125H0z"/><path fill="#77536b" d="M0 31h660v34H0z"/>
+  <path d="M0 42h660m-660 12h660" fill="none" stroke="#ca8a8d" opacity=".55" stroke-width="2" stroke-dasharray="4 8"/>
+  <path fill="#4f7455" d="M0 65h660v60H0z"/><path fill="#5c825d" d="M0 93h660v19H0z"/>
+  <path d="M0 71h660m-488-6-27 52h370l-27-52M241 65l-13 36h204l-13-36" fill="none" stroke="#dfdfab" opacity=".68" stroke-width="2"/>
+  <path d="M50 65V18m560 47V18" stroke="#241c2b" stroke-width="5"/>
+  <path fill="#ffe09e" d="M25 12h50v11H25zm560 0h50v11h-50z"/>
+  <path fill="#ffe09e" opacity=".19" d="M26 23h48l115 86H0zm560 0h48l26 86H471Z"/>
+  <ellipse cx="330" cy="91" rx="78" ry="5" fill="#263b34" opacity=".4"/>
+  <path d="M266 87V49h128v38l-12-12H278z" fill="#334a46" stroke="#d4d9b5" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M278 75V57h104v18H278m-8-7h120m-100-18v35m13-35v35m13-35v35m14-35v35m14-35v35m13-35v35m13-35v35" stroke="#c2cfb2" stroke-width="1.4" opacity=".8" fill="none"/>
+  <path d="M266 87V49h128v38" fill="none" stroke="#27312d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M266 87V49h128v38" fill="none" stroke="#fff3d7" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M324 109h12" stroke="#fff3d7" opacity=".75" stroke-width="2.4" stroke-linecap="round"/>
+</svg>`;
+const wkCupWinnersArt=`<svg class="wk-cw-art" viewBox="0 0 600 236" aria-hidden="true">
+  <path fill="#392d42" d="M0 0h600v236H0z"/>
+  <path fill="#77536b" d="M0 120q300-56 600 0v70H0z"/>
+  <path d="M0 133q300-54 600 0M0 150q300-54 600 0" fill="none" stroke="#d483a2" stroke-width="5" stroke-dasharray="2 13" stroke-linecap="round"/>
+  <path fill="#537953" d="M0 176h600v60H0z"/><path fill="#62855b" d="M0 189h600v11H0zm0 26h600v15H0z"/>
+  <path d="m0 72 205 119H0zm600 0L395 191h205z" fill="#ffd995" opacity=".17"/>
+  <path d="M30 59v75m540-75v75" stroke="#211a29" stroke-width="8"/>
+  <path fill="#ffe1a3" d="M8 53h44v14H8zm540 0h44v14h-44z"/>
+  <circle cx="300" cy="110" r="87" fill="#542e4e" stroke="#c36a94" stroke-width="3"/>
+  <g fill="none" stroke-linecap="round" stroke-width="5"><path stroke="#e86ca2" d="m112 77 8 10m56 79-8 10m300-55 9-6m-54-50-10 8"/><path stroke="#ffe1a3" d="m173 50 12 3m-70 92 11-5m326 36 8 11m48-121 4 12"/><path stroke="#95c7e2" d="m101 112-5 9m111-88 4 10m183-7 3-10m105 126-10 5"/></g>
+  <path d="M213 187h174l18 17H195z" fill="#d96a9e" stroke="#231d25" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M195 204h210v20H195z" fill="#b44779" stroke="#231d25" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="300" cy="187" rx="55" ry="7" fill="#2a252b" opacity=".4"/>
+  <g class="wk-cw-trophy" stroke="#251e24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#f2bc53" d="M255 67h-27q0 47 38 51l-3-14q-23-4-24-26h20zm90 0h27q0 47-38 51l3-14q23-4 24-26h-20z"/>
+    <path fill="#f5bd55" d="M253 56h94v34q0 39-36 47v17l21 10v13h-64v-13l21-10v-17q-36-8-36-47z"/>
+    <path fill="#ffe195" stroke="none" d="M260 64h17v31q0 22 17 32-34-4-34-39zm41 74h4v25h-15v-3l11-5z"/>
+    <path d="M251 56h98M271 165h58" fill="none"/>
+    <path fill="#fff1be" stroke-width="2" d="m300 77 5 11 12 2-9 8 2 12-10-6-10 6 2-12-9-8 12-2z"/>
+  </g>
+</svg>`;
+function wkMomentIsCupWinner(m){return m.won===true&&(m.kind==="dc"||m.kind==="ec");}
+function wkCupWinnersMarkup(m){
+  if(!wkMomentIsCupWinner(m))return "";
+  const t=(key,vars)=>wkMomentHTML(wkMomentText(key,vars));
+  const phase=m.decider==="pens"?"Won on penalties":m.decider==="et"?"After extra time":"Full time";
+  return '<section class="wk-cw" aria-labelledby="wk-cw-title">'+wkCupWinnersArt+
+    '<div class="kicker">'+wkMomentHTML(m.cup)+'</div><h2 id="wk-cw-title" tabindex="-1">'+t("Cup winners!")+'</h2>'+
+    '<p>'+t("{team} lift the trophy.",{team:m.us})+'</p><div class="wk-mm-board"><div class="wk-mm-phase">'+t(phase)+
+    '</div><div class="wk-mm-teams"><span>'+wkMomentHTML(m.us)+'</span><strong class="wk-mm-score">'+
+    wkMomentHTML(m.ourScore)+'–'+wkMomentHTML(m.theirScore)+'</strong><span>'+wkMomentHTML(m.them)+'</span></div></div>'+
+    '<div class="wk-mm-actions"><button type="button" class="btn" data-cw-continue>'+t("Continue →")+'</button></div></section>';
+}
+function renderCupWinners(m,onContinue){
+  card(wkCupWinnersMarkup(m));
+  const slide=document.querySelector(".wk-cw");
+  slide.querySelector('[data-cw-continue]').addEventListener("click",onContinue,{once:true});
+  slide.querySelector("h2").focus({preventScroll:true});
+  slide.scrollIntoView({block:"start",behavior:"instant"});
+}
+function renderCareerMoment(m,onContinue,onCelebrate){
   const title=wkMomentText(m.kind==="league"?"Final day":m.kind==="wc"?"World Cup final":m.kind==="ec"?"European Cup final":"{cup} final",{cup:m.cup});
   const t=(key,vars)=>wkMomentHTML(wkMomentText(key,vars));
 
@@ -127,8 +181,9 @@ function renderCareerMoment(m,onContinue){
       append("", "Final league position: {position}.",{position:m.place});
       if(wkMomentResult(m)!=="Final league position: {position}.")append("",wkMomentResult(m));
     }else append("",wkMomentResult(m));
-    actions.innerHTML='<button type="button" class="btn">'+t(penalty?"Take the penalty":"Continue →")+'</button>';
-    const button=actions.querySelector("button");button.addEventListener("click",onContinue,{once:true});
+    const celebrate=!penalty&&wkMomentIsCupWinner(m)&&onCelebrate;
+    actions.innerHTML='<button type="button" class="btn">'+t(penalty?"Take the penalty":celebrate?"See trophy lift":"Continue →")+'</button>';
+    const button=actions.querySelector("button");button.addEventListener("click",celebrate||onContinue,{once:true});
     button.focus({preventScroll:true});
   }
   function reveal(until){
@@ -157,12 +212,18 @@ function showRegularLeagueBlock(){
   const block=S?.lastLeagueBlock;
   if(!block)return go();
   const m=block.moments?.[block.momentIndex||0];
+  if(m?.kind==="dc"||m?.kind==="ec")repairCareerCupOpponent(block,m);
   if(S.pendingCupPenalty&&(!m?.pending||S.pendingCupPenalty.revealed||S.pendingCupPenalty.result)){showCupPenalty();return;}
   if(!m){renderMatchBlock(block);return;}
-  renderCareerMoment(m,()=>{
+  const advance=()=>{
     if(S?.lastLeagueBlock!==block||block.moments?.[block.momentIndex||0]!==m)return;
     if(m.pending&&S.pendingCupPenalty){S.pendingCupPenalty.revealed=true;save();showCupPenalty();return;}
     block.momentIndex=(block.momentIndex||0)+1;save();showRegularLeagueBlock();
+  };
+  if(wkMomentIsCupWinner(m)&&m.winnerRevealed){renderCupWinners(m,advance);return;}
+  renderCareerMoment(m,advance,()=>{
+    if(S?.lastLeagueBlock!==block||block.moments?.[block.momentIndex||0]!==m)return;
+    m.winnerRevealed=true;save();renderCupWinners(m,advance);
   });
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={wkMomentTimeline,wkMomentStake,wkMomentHash};
+if(typeof module!=="undefined"&&module.exports)module.exports={wkMomentTimeline,wkMomentStake,wkMomentHash,wkCupWinnersMarkup};

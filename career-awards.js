@@ -25,7 +25,12 @@
     const tally=score+(rng()-.5)*5;
     const competition=rivals.map(r=>({n:r.n,club:r.club,rv:r,score:44+(r.q-88)*2.4+Math.min(6,r.wins*.65)+(rng()-.5)*17}));
     const used=new Set([player.n,...competition.map(r=>r.n)]);
-    names.filter(name=>!used.has(name)).forEach((n,i)=>competition.push({n,club:clubs[(i+Math.floor(rng()*clubs.length))%clubs.length],score:55-i*3.8+(rng()-.5)*13}));
+    names.filter(name=>!used.has(name)).forEach((n,i)=>{
+      // A deeper field makes the tail of the shortlist more competitive without
+      // increasing the favourite's score or taking credit away from trophies.
+      const fieldScore=55-Math.min(i,4)*3.8-Math.max(0,i-4)*2.4;
+      competition.push({n,club:clubs[(i+Math.floor(rng()*clubs.length))%clubs.length],score:fieldScore+(rng()-.5)*13});
+    });
     competition.sort((a,b)=>b.score-a.score);
     let rank=1+competition.filter(r=>r.score>tally).length;
     if(rank>competition.length)rank+=Math.min(35,Math.floor(Math.max(0,competition.at(-1).score-tally)*.85));
