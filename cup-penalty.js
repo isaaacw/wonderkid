@@ -55,12 +55,9 @@ function settleCupPenalty(shot,simulated=false){
   save(); // commit before animation so reload cannot change the outcome
   return p.result;
 }
-function continueCupPenalty(showWinners=true){
+function continueCupPenalty(){
   const p=S?.pendingCupPenalty;
   if(!p?.result)return;
-  if(showWinners&&p.result.won){
-    p.winnerRevealed=true;save();showCupPenalty();return;
-  }
   const block=p.block;
   const report=S.lastLeagueBlock;
   if(S.phase==="leagueReport"&&block.fixtures){
@@ -79,11 +76,12 @@ function showCupPenalty(){
   const p=S?.pendingCupPenalty;
   if(!p)return;
   repairCareerCupOpponent(p.block);
-  if(p.result?.won&&p.winnerRevealed){
+  const shotCopy={goal:"You buried the penalty.",saved:"The keeper saved it.",high:"Your shot sailed over.",weak:"The shot was too soft and the keeper held it.",wide:"You sent it wide."};
+  if(p.result?.won){
     renderCupWinners({kind:"dc",cup:p.cup,us:S.club.name,them:p.opponent,won:true,
       ourScore:p.format!=="shootout"&&p.result.shot==="goal"?2:1,theirScore:1,
-      decider:p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal"},
-      ()=>continueCupPenalty(false));
+      decider:p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal",
+      penalty:{simulated:p.result.simulated,kick:shotCopy[p.result.shot]}},continueCupPenalty);
     return;
   }
   const club=penaltySafe(S.club.name),opponent=penaltySafe(p.opponent);
@@ -91,10 +89,9 @@ function showCupPenalty(){
   const score=shootout?"1–1":p.result?.shot==="goal"?"2–1":"1–1";
   const result=p.result;
   const t=(s,vars)=>penaltySafe(wkMomentText(s,vars));
-  const shotTitles={goal:"Goal! Cup winners.",saved:"Saved.",high:"Over the bar.",weak:"Too soft.",wide:"Wide."};
-  const follow=result ? (result.shot==="goal"&&!shootout?"Your winning kick makes it 2–1 at full time.":result.won?"It stayed 1–1, but your club won the shootout.":"It stayed 1–1 and your club lost the shootout.") : "";
+  const shotTitles={saved:"Saved.",high:"Over the bar.",weak:"Too soft.",wide:"Wide."};
   const outcome=result
-    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2><p>${result.simulated?"Simulated kick. ":""}${t(follow)}</p><button class="btn" onclick="continueCupPenalty()">${t(result.won?"See trophy lift":"Continue to match block")}</button>`
+    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2>${result.simulated?"<p>Simulated kick.</p>":""}<p>${t("It stayed 1–1 and your club lost the shootout.")}</p><button class="btn" onclick="continueCupPenalty()">${t("Continue →")}</button>`
     : `<h2 id="kick-heading">${t(shootout?"The shootout is yours to finish":"One kick to go ahead")}</h2><p>Pick your spot, then hit Strike when the marker is in the green.</p>
        <div class="kick-aims" role="group" aria-label="Shot direction">
         <button type="button" class="btn alt" data-kick-aim="left" aria-pressed="false">Left</button>

@@ -20,6 +20,10 @@
 .wk-cw h2{width:fit-content}
 .wk-cw p{overflow-wrap:anywhere}
 @media (prefers-reduced-motion:no-preference){
-  .wk-cw-trophy{animation:wk-cw-lift .55s cubic-bezier(.2,.7,.3,1) both}
+  .wk-cw-trophy{animation:wk-cw-reveal .55s cubic-bezier(.2,.7,.3,1) both}
 }
-@keyframes wk-cw-lift{from{transform:translateY(18px);opacity:.25}to{transform:translateY(0);opacity:1}}
+@keyframes wk-cw-reveal{from{transform:scale(.96);opacity:.25}to{transform:scale(1);opacity:1}}
+
+.wk-cw-trophy{transform-box:fill-box;transform-origin:center}
+.wk-cw-highlights{margin-top:12px}
+.wk-cw-highlights summary{font-weight:800;cursor:pointer;padding:6px 0}

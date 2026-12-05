@@ -23,10 +23,15 @@ for(const kind of ["dc","ec"]){
   assert.match(slide,/Cup winners!/);
   assert.match(slide,/Won on penalties/);
   assert.match(slide,/<strong class="wk-mm-score">1–1<\/strong>/);
-  assert.match(slide,/&lt;Club &amp; Co\.&gt; lift the trophy\./);
+  assert.match(slide,/Congratulations, &lt;Club &amp; Co\.&gt;!/);
   assert.match(slide,/class="wk-cw-trophy"/);
   assert.equal(wkCupWinnersMarkup(cup(kind,false,"pens")),"");
   assert.equal(wkCupWinnersMarkup(cup(kind,null,"pens")),"");
 }
 assert.equal(wkCupWinnersMarkup(cup("league",true)),"");
 assert.equal(wkCupWinnersMarkup(cup("wc",true)),"");
+
+const shotWin=wkCupWinnersMarkup({...cup("dc",true,"pens"),penalty:{simulated:true,kick:"The keeper saved it."}});
+assert.match(shotWin,/<p>Simulated kick\.<\/p><p>The keeper saved it\.<\/p>/);
+assert.doesNotMatch(shotWin,/See trophy lift|Match highlights/);
+assert.match(wkCupWinnersMarkup(cup("ec",true,"pens")),/<summary>Match highlights<\/summary>/);

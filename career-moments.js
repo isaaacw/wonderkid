@@ -97,7 +97,7 @@ const wkMomentPitch=`<svg class="wk-mm-pitch" viewBox="0 0 660 125" aria-hidden=
   <path fill="#382e42" d="M0 0h660v125H0z"/><path fill="#77536b" d="M0 31h660v34H0z"/>
   <path d="M0 42h660m-660 12h660" fill="none" stroke="#ca8a8d" opacity=".55" stroke-width="2" stroke-dasharray="4 8"/>
   <path fill="#4f7455" d="M0 65h660v60H0z"/><path fill="#5c825d" d="M0 93h660v19H0z"/>
-  <path d="M0 71h660m-488-6-27 52h370l-27-52M241 65l-13 36h204l-13-36" fill="none" stroke="#dfdfab" opacity=".68" stroke-width="2"/>
+  <path d="M0 87h660M171 87l-24 36h366l-24-36M240 87l-10 20h200l-10-20" fill="none" stroke="#dfdfab" opacity=".7" stroke-width="2"/>
   <path d="M50 65V18m560 47V18" stroke="#241c2b" stroke-width="5"/>
   <path fill="#ffe09e" d="M25 12h50v11H25zm560 0h50v11h-50z"/>
   <path fill="#ffe09e" opacity=".19" d="M26 23h48l115 86H0zm560 0h48l26 86H471Z"/>
@@ -134,12 +134,16 @@ function wkCupWinnersMarkup(m){
   if(!wkMomentIsCupWinner(m))return "";
   const t=(key,vars)=>wkMomentHTML(wkMomentText(key,vars));
   const phase=m.decider==="pens"?"Won on penalties":m.decider==="et"?"After extra time":"Full time";
+  const recap=m.penalty
+    ? (m.penalty.simulated?'<p>'+t("Simulated kick.")+'</p>':'')+'<p>'+t(m.penalty.kick)+'</p>'
+    : '<details class="wk-cw-highlights"><summary>'+t("Match highlights")+'</summary><ol class="wk-mm-feed">'+
+      wkMomentTimeline(m).events.slice().reverse().map(e=>'<li><span>'+e.minute+'′</span><span>'+t(e.key,e.vars)+'</span></li>').join("")+'</ol></details>';
   return '<section class="wk-cw" aria-labelledby="wk-cw-title">'+wkCupWinnersArt+
     '<div class="kicker">'+wkMomentHTML(m.cup)+'</div><h2 id="wk-cw-title" tabindex="-1">'+t("Cup winners!")+'</h2>'+
-    '<p>'+t("{team} lift the trophy.",{team:m.us})+'</p><div class="wk-mm-board"><div class="wk-mm-phase">'+t(phase)+
+    '<p>'+t("Congratulations, {team}!",{team:m.us})+'</p><div class="wk-mm-board"><div class="wk-mm-phase">'+t(phase)+
     '</div><div class="wk-mm-teams"><span>'+wkMomentHTML(m.us)+'</span><strong class="wk-mm-score">'+
     wkMomentHTML(m.ourScore)+'–'+wkMomentHTML(m.theirScore)+'</strong><span>'+wkMomentHTML(m.them)+'</span></div></div>'+
-    '<div class="wk-mm-actions"><button type="button" class="btn" data-cw-continue>'+t("Continue →")+'</button></div></section>';
+    '<div class="wk-mm-actions"><button type="button" class="btn" data-cw-continue>'+t("Continue →")+'</button></div>'+recap+'</section>';
 }
 function renderCupWinners(m,onContinue){
   card(wkCupWinnersMarkup(m));
@@ -181,9 +185,9 @@ function renderCareerMoment(m,onContinue,onCelebrate){
       append("", "Final league position: {position}.",{position:m.place});
       if(wkMomentResult(m)!=="Final league position: {position}.")append("",wkMomentResult(m));
     }else append("",wkMomentResult(m));
-    const celebrate=!penalty&&wkMomentIsCupWinner(m)&&onCelebrate;
-    actions.innerHTML='<button type="button" class="btn">'+t(penalty?"Take the penalty":celebrate?"See trophy lift":"Continue →")+'</button>';
-    const button=actions.querySelector("button");button.addEventListener("click",celebrate||onContinue,{once:true});
+    if(!penalty&&wkMomentIsCupWinner(m)&&onCelebrate){onCelebrate();return;}
+    actions.innerHTML='<button type="button" class="btn">'+t(penalty?"Take the penalty":"Continue →")+'</button>';
+    const button=actions.querySelector("button");button.addEventListener("click",onContinue,{once:true});
     button.focus({preventScroll:true});
   }
   function reveal(until){
