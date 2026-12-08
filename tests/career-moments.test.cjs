@@ -23,7 +23,7 @@ for(const kind of ["dc","ec"]){
   assert.match(slide,/Cup winners!/);
   assert.match(slide,/Won on penalties/);
   assert.match(slide,/<strong class="wk-mm-score">1–1<\/strong>/);
-  assert.match(slide,/&lt;Club &amp; Co\.&gt; lift the trophy\./);
+  assert.match(slide,/Congratulations, &lt;Club &amp; Co\.&gt;!/);
   assert.match(slide,/class="wk-cw-trophy"/);
   assert.equal(wkCupWinnersMarkup(cup(kind,false,"pens")),"");
   assert.equal(wkCupWinnersMarkup(cup(kind,null,"pens")),"");

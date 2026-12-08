@@ -2,7 +2,7 @@ const PENALTY_PITCH = `<svg viewBox="0 0 620 338" role="img" aria-label="A goalk
 <defs><pattern id="crowd" width="28" height="13" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.4" fill="#efb685"/><circle cx="12" cy="8" r="2" fill="#bd6c8f"/><circle cx="23" cy="4" r="2" fill="#f5d286"/><circle cx="19" cy="10" r="2" fill="#788ca4"/></pattern><pattern id="net" width="17" height="16" patternUnits="userSpaceOnUse"><path d="M0 0h17v16" stroke="#e7ebd1" stroke-width="1" fill="none" opacity=".6"/></pattern></defs>
 <path fill="#283d4e" d="M0 0h620v169H0z"/><path fill="#415569" d="M0 24q319-54 620 0v97H0z"/><path fill="url(#crowd)" d="M0 29q319-51 620 0v104H0z"/><path fill="#9b6880" d="M0 111h620v27H0z"/><path d="M0 118h620" stroke="#efb78f" stroke-width="4" stroke-dasharray="29 12"/>
 <path fill="#537a4b" d="M0 139h620v199H0z"/><path fill="#608957" d="M0 184h620v41H0zm0 90h620v45H0z"/>
-<path d="M28 282l112-136h340l112 136zM123 218h374m-187-2v-69" fill="none" stroke="#e8e0b4" stroke-width="3" opacity=".7"/><ellipse cx="310" cy="258" rx="7" ry="2.5" fill="#ece4c1"/>
+<path d="M0 165h620M28 282l112-117h340l112 117zM123 218h374" fill="none" stroke="#e8e0b4" stroke-width="3" opacity=".7"/><ellipse cx="310" cy="258" rx="7" ry="2.5" fill="#ece4c1"/>
 <path d="M131 70h358v90H131z" fill="#263936" opacity=".58"/><path d="M131 70h358v90H131z" fill="url(#net)"/>
 <path d="M126 165V67h368v98" fill="none" stroke="#1d282b" stroke-width="12" stroke-linecap="round"/><path d="M126 165V67h368v98" fill="none" stroke="#fff3d6" stroke-width="7" stroke-linecap="round"/>
 <circle id="mark-left" class="spot" cx="170" cy="118" r="17"/><circle id="mark-middle" class="spot" cx="310" cy="103" r="17"/><circle id="mark-right" class="spot" cx="450" cy="118" r="17"/>
@@ -22,7 +22,10 @@ const PENALTY_PITCH = `<svg viewBox="0 0 620 338" role="img" aria-label="A goalk
 /* An optional, saved match moment. Daily and Duel keep the existing cup simulation. */
 function maybeQueueCupPenalty(cup,winChance,apps){
   if(S.duel || S.daily || S.cup.dc.r!==4 || S.injury>0 || apps<1 || RNG()>=0.35)return false;
-  const possible=careerCupOpponents("dc");
+  const pool=careerCupOpponents("dc");
+  const previous=new Set(["R32","R16","QF","SF"].map(round=>wkMomentCupOpponent("dc",round)));
+  const remaining=pool.filter(name=>!previous.has(name));
+  const possible=remaining.length?remaining:pool;
   const opponent=possible.length ? pick(possible) : "The opposition";
   const keeperRoll=RNG();
   S.pendingCupPenalty={
@@ -55,6 +58,11 @@ function settleCupPenalty(shot,simulated=false){
   save(); // commit before animation so reload cannot change the outcome
   return p.result;
 }
+function cupPenaltyFinal(p){
+  return {kind:"dc",cup:p.cup,round:"Final",us:S.club.name,them:p.opponent,won:p.result.won,pending:false,
+    ourScore:p.format!=="shootout"&&p.result.shot==="goal"?2:1,theirScore:1,
+    decider:p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal"};
+}
 function continueCupPenalty(showWinners=true){
   const p=S?.pendingCupPenalty;
   if(!p?.result)return;
@@ -64,15 +72,14 @@ function continueCupPenalty(showWinners=true){
   const block=p.block;
   const report=S.lastLeagueBlock;
   // The saved match is the same result used by the celebration and details panel.
-  const final=block.moments?.find(m=>m.kind==="dc"&&m.pending);
-  if(final){final.won=p.result.won;final.pending=false;final.them=p.opponent;
-    final.ourScore=p.format!=="shootout"&&p.result.shot==="goal"?2:1;final.theirScore=1;
-    final.decider=p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal";}
+  const finalIndex=block.moments?.findIndex(m=>m.kind==="dc"&&m.pending)??-1;
+  if(finalIndex>=0)block.moments[finalIndex]=cupPenaltyFinal(p);
+  else (block.cupRounds??=[]).push(cupPenaltyFinal(p));
   if(S.phase==="leagueReport"&&block.fixtures){
     // After JSON save/load the block stored on the pending penalty is a
     // separate object from lastLeagueBlock; retain the note just committed.
     const chosen=report?.moments?.[report.momentIndex||0];
-    if(chosen?.pending||chosen===final)block.momentIndex=(report.momentIndex||0)+1;
+    if(chosen?.pending||finalIndex===(report?.momentIndex||0)&&finalIndex>=0)block.momentIndex=(report?.momentIndex||0)+1;
     S.lastLeagueBlock=block;
   }
   delete S.pendingCupPenalty;
@@ -85,9 +92,7 @@ function showCupPenalty(){
   if(!p)return;
   repairCareerCupOpponent(p.block);
   if(p.result?.won&&p.winnerRevealed){
-    renderCupWinners({kind:"dc",cup:p.cup,us:S.club.name,them:p.opponent,won:true,
-      ourScore:p.format!=="shootout"&&p.result.shot==="goal"?2:1,theirScore:1,
-      decider:p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal"},
+    renderCupWinners(cupPenaltyFinal(p),
       ()=>continueCupPenalty(false));
     return;
   }

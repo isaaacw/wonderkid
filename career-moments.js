@@ -10,11 +10,13 @@ function wkMomentHash(value){
 function wkMomentCupOpponent(kind,round=""){
   const clubs=careerCupOpponents(kind);
   const others=(clubs||[]).filter(c=>c!==S.club.name);
-  return others.length?others[wkMomentHash(kind+"|"+S.club.name+"|"+S.season+(round?"|"+round:""))%others.length]:wkMomentText("The opposition");
+  const index=["R32","the group stage","R16","QF","SF"].indexOf(round);
+  const offset=index<0?0:index+1;
+  return others.length?others[(wkMomentHash(kind+"|"+S.club.name+"|"+S.season)+offset)%others.length]:wkMomentText("The opposition");
 }
 function wkMomentCup(kind,cup,won,pending=false,round=""){
   const seed=wkMomentHash(kind+"|"+S.club.name+"|"+S.season+(round?"|"+round:""));
-  const decider=pending||seed%5===0?"pens":seed%5===1?"et":"normal";
+  const decider=round==="the group stage"?"normal":pending||seed%5===0?"pens":seed%5===1?"et":"normal";
   const ourScore=decider==="pens"?1:won?(decider==="et"?2:1+seed%3):decider==="et"?1:seed%2;
   const theirScore=decider==="pens"?1:won?(decider==="et"?1:ourScore-1):ourScore+1;
   return {kind,cup,won,pending,decider,ourScore,theirScore,round:round||"Final",
@@ -97,7 +99,7 @@ const wkMomentPitch=`<svg class="wk-mm-pitch" viewBox="0 0 660 125" aria-hidden=
   <path fill="#382e42" d="M0 0h660v125H0z"/><path fill="#77536b" d="M0 31h660v34H0z"/>
   <path d="M0 42h660m-660 12h660" fill="none" stroke="#ca8a8d" opacity=".55" stroke-width="2" stroke-dasharray="4 8"/>
   <path fill="#4f7455" d="M0 65h660v60H0z"/><path fill="#5c825d" d="M0 93h660v19H0z"/>
-  <path d="M0 71h660m-488-6-27 52h370l-27-52M241 65l-13 36h204l-13-36" fill="none" stroke="#dfdfab" opacity=".68" stroke-width="2"/>
+  <path d="M0 87h660M172 87l-27 30h370l-27-30M241 87l-13 14h204l-13-14" fill="none" stroke="#dfdfab" opacity=".68" stroke-width="2"/>
   <path d="M50 65V18m560 47V18" stroke="#241c2b" stroke-width="5"/>
   <path fill="#ffe09e" d="M25 12h50v11H25zm560 0h50v11h-50z"/>
   <path fill="#ffe09e" opacity=".19" d="M26 23h48l115 86H0zm560 0h48l26 86H471Z"/>

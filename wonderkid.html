@@ -339,6 +339,7 @@ function newGame(name,country,pos,traits,daily,av,duel=null,day=daily?dailyUtcKe
     ssn:{apps:0,goals:0,assists:0,rsum:0,motm:0,x1:0,x2:0,tp:0,gp:0,rivalEdge:0},
     car:{apps:0,goals:0,assists:0,caps:0,intGoals:0,earnings:0,trophies:[],awards:[],clubs:[],ballonDor:0,seasons:[]},
     flags:{}, pendingEvent:null, phase:duel || daily ? "training" : "welcome",
+    ...(!duel&&!daily ? {checkpointVersion:1} : {}),
     ...(duel ? {duel} : {}),
     rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((Number(day.replace(/-/g,""))^0x1F123BB5)|0) : null,
     daily: day,
@@ -412,6 +413,7 @@ function beforeReplacingCareer(start){
     alert(window.WKLocale?.t("Your old Daily Challenge couldn’t be moved to its own save. Free some browser storage before starting a regular career.")??"Your old Daily Challenge couldn’t be moved to its own save. Free some browser storage before starting a regular career.");
     return;
   }
+  if(readRegularSlot()?.retirement||window._retirementRun){alert("A retired career is waiting to be saved. Continue it and retry the Hall of Fame before starting another.");return;}
   if(!hasCareerSave()){start();return;}
   const dialog=document.createElement("dialog");
   dialog.className="sheet replace-save-dialog";
@@ -782,7 +784,7 @@ function seasonEnd(){
 
 function ageUp(){
   S.age++; S.season++; S.week=0;
-  if(!S.duel&&!S.daily){delete S.lastLeagueBlock;delete S.regularReview;delete S.flags.finaleScout;delete S.preseason;delete S.worldReview;delete S.choiceResult;S.phase="afterMove";}
+  if(!S.duel&&!S.daily){delete S.lastLeagueBlock;delete S.regularReview;delete S.flags.finaleScout;delete S.preseason;delete S.worldReview;delete S.choiceResult;S.phase="afterMove";S.checkpointVersion=1;}
   // repeatable events can fire again next season
   ["nightout","gaffer","derby","injury_choice","newdeal"].forEach(id=>delete S.flags["done_"+id]);
   if(S.season%2===0){["newmanager","interview","interview2"].forEach(id=>delete S.flags["done_"+id]);} // slower-burn events
@@ -963,7 +965,7 @@ function trainBtns(){
   const t={tec:"Technique",pac:"Pace",phy:"Physique",men:"Mentality"};
   return Object.entries(t).map(([k,v])=>`<button class="btn alt" onclick="setTrain('${k}')">${v}<span class="sub">Focus development on ${v.toLowerCase()}</span></button>`).join("");
 }
-function setTrain(k){ if(!S||!["tec","pac","phy","men"].includes(k))return; S.training=k; S.phase="week"; delete S.preseason; save(); go(); }
+function setTrain(k){ if(!S||!["tec","pac","phy","men"].includes(k))return; S.training=k; S.phase="week"; if(!S.duel&&!S.daily){S.checkpointVersion=1;delete S.preseason;} save(); go(); }
 
 /* ---------- Main loop ---------- */
 function resumeRegularCareer(){
@@ -971,6 +973,9 @@ function resumeRegularCareer(){
   window.WKAnalytics?.language();
   if(S.retirement){retire();return;}
   if(!S.pendingCupPenalty&&S.regularReview?.season===S.season){
+    if(S.phase==="forcedRetirement"){forceRetire();return;}
+    if(S.phase==="scouting"&&S.regularReview.result.offers[S.scoutIndex]){window._offers=S.regularReview.result.offers;window._lastRes=S.regularReview.result;showScout(S.scoutIndex);return;}
+    if(S.phase==="ceremony"&&S.regularReview.result.bdoBoard){window._lastRes=S.regularReview.result;showCeremony(S.regularReview.result);return;}
     renderReview(S.regularReview.result);
     return;
   }
@@ -984,7 +989,7 @@ function resumeRegularCareer(){
     case "beforeTraining":case "training":preSeason();return;
     case "choiceResult":if(S.choiceResult){showRegularChoice();return;}break;
   }
-  if(S.week===0&&!S.pendingEvent&&!S.storyMomentResult&&!S.pendingCupPenalty){
+  if(!S.checkpointVersion&&S.week===0&&!S.pendingEvent&&!S.storyMomentResult&&!S.pendingCupPenalty){
     if(S.season===1){S.phase="welcome";save();showRegularWelcome();}else preSeason();return;
   }
   go();
@@ -1162,6 +1167,7 @@ function showSeasonEnd(){
   renderReview(res);
 }
 function renderReview(res){
+  if(!S.daily&&!S.duel&&S.phase!=="seasonReview"){S.phase="seasonReview";delete S.scoutIndex;save();}
   window._lastRes=res;
   window._offers=res.offers;
   const rows=`
@@ -1194,7 +1200,8 @@ function renderReview(res){
 }
 function duelSprintDone(){return S?.duel?.length==="sprint" && S.car.seasons.length>=3;}
 function showScout(i){
-  const o=window._offers[i]; const fee=transferFee();
+  const o=window._offers?.[i];if(!S||!o)return;const fee=transferFee();
+  if(!S.daily&&!S.duel){S.phase="scouting";S.scoutIndex=i;save();}
   const region=o.tier===4?(T4_INFO[o.club.name]||"Europe"):(WK_WORLDS[S.world]?.country??"Albion");
   const diff=o.club.str-LEAGUES[o.tier].avg;
   const word=o.club.str>=88?["Continental giants","Trophies are expected. Patience is not included."]:diff>=4?["League heavyweights","Feared everywhere they go."]:diff>=0?["Solid and ambitious","A club on the up, hungry to break through."]:["Scrappy underdogs","Punching upward, every single week."];
@@ -1279,6 +1286,7 @@ function staySeason(){
 }
 function preSeason(){
   const regular=!S.duel&&!S.daily;
+  if(regular)S.checkpointVersion=1;
   const prior=regular&&S.phase==="training"?S.preseason:null;
   const promo=prior?prior.promo:S.flags.justPromo, releg=prior?prior.releg:S.flags.justReleg;
   S.flags.justPromo=false; S.flags.justReleg=false; S.phase="training";
@@ -1291,13 +1299,14 @@ function preSeason(){
    <p style="margin-top:8px">Training focus this season:</p>${trainBtns()}`);
 }
 function forceRetire(){
+  if(!S.duel&&!S.daily){S.phase="forcedRetirement";save();}
   card(`<div class="kicker">The end approaches</div><h2>The legs know.</h2>
     <p>No offers. Training hurts in new places. The academy kids call you "sir" — not out of respect, out of biology.</p>
     <button class="btn" onclick="retire()">Announce retirement 🏁</button>`);
 }
 function retire(){
-  if(S.duel){duelEnd();return;}
   if(!S)return;
+  if(S.duel){duelEnd();return;}
   const run=S, alreadyRetiring=!!S.retirement;
   const l=legacy(); const c=S.car; const pname=S.name; const wasDaily=S.daily; const ppos=S.pos; const pav=S.av;
   if(!alreadyRetiring)adBreak(()=>{});
@@ -1467,7 +1476,7 @@ function wcDue(){return S.season%4===3;}
 function wcEligible(){return S.flags.capped||S.rep>=40;}
 function wcStart(){S.flags.capped=true; S.wc={n:0,wins:0,out:false,champ:false,goals:0,rsum:0,used:[]}; save();}
 function wcPlayMatch(){
-  const w=S.wc; const idx=w.n;
+  const w=S.wc;if(!w||w.out||w.champ||w.n>=7)return null;const idx=w.n;
   let r=clamp(6.1+(ovr()-80)/7.5+(S.form-50)/60+rnd(-1.1,1.1)+(S.traits.includes("clutch")?0.3:0)+(S.flags.natCap?0.15:0),3.5,10);
   const p=POSITIONS[S.pos];
   let g=(RNG()<clamp((r-5.4)*0.25*p.goalMult*(S.attrs.tec/70),0,0.9)?1:0);
@@ -1547,7 +1556,7 @@ function wcMatch(){
   if(!S?.wc)return;
   if(S.wc.finalMoment&&!S.duel&&!S.daily){showWorldFinalMoment();return;}
   if(S.wc.out||S.wc.champ||S.wc.n>=7){wcSummary();return;}
-  const m=wcPlayMatch(); const w=S.wc;
+  const m=wcPlayMatch(); const w=S.wc;if(!m)return;
   if(w.finalMoment&&!S.duel&&!S.daily){showWorldFinalMoment();return;}
   renderWorldMatch(m);
 }
@@ -1851,8 +1860,9 @@ function hofAll(){try{const rows=JSON.parse(localStorage.getItem("wk_hof")||"[]"
 function hofSave(e){
   if(!e)return false;
   try{
-    const rows=hofAll();
-    if(e.id&&rows.some(row=>row.id===e.id))return true;
+    const rows=JSON.parse(localStorage.getItem("wk_hof")||"[]");
+    if(!Array.isArray(rows))return false;
+    if(e.id&&rows.some(row=>row?.id===e.id))return true;
     rows.unshift(e);
     localStorage.setItem("wk_hof",JSON.stringify(rows.slice(0,50)));
     return true;
@@ -1910,6 +1920,7 @@ function cabinet(c){
 
 /* ---------------- BALLON D'OR CEREMONY ---------------- */
 function showCeremony(res){
+  if(!S.daily&&!S.duel){S.phase="ceremony";save();}
   if(!S.daily&&!S.duel&&res.bdoBoard?.length===10&&window.WKCareerCeremony){
     card(`<div class="kicker">🏆 Ballon d'Or · Season ${S.season}</div><h2>Ten names. One winner.</h2><div id="wk-career-ceremony"></div>`);
     WKCareerCeremony.show(document.getElementById("wk-career-ceremony"),res,{back:()=>renderReview(res),player:{n:S.name}});
