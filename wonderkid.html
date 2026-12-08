@@ -338,7 +338,7 @@ function newGame(name,country,pos,traits,daily,av,duel=null,day=daily?dailyUtcKe
     training:"tec", injury:0, contractYears:2,
     ssn:{apps:0,goals:0,assists:0,rsum:0,motm:0,x1:0,x2:0,tp:0,gp:0,rivalEdge:0},
     car:{apps:0,goals:0,assists:0,caps:0,intGoals:0,earnings:0,trophies:[],awards:[],clubs:[],ballonDor:0,seasons:[]},
-    flags:{}, pendingEvent:null, phase:duel || daily ? "training" : "week",
+    flags:{}, pendingEvent:null, phase:duel || daily ? "training" : "welcome",
     ...(duel ? {duel} : {}),
     rngState: duel ? (parseInt(duel.seed,16)|0) : daily ? ((Number(day.replace(/-/g,""))^0x1F123BB5)|0) : null,
     daily: day,
@@ -780,7 +780,7 @@ function seasonEnd(){
 
 function ageUp(){
   S.age++; S.season++; S.week=0;
-  if(!S.duel&&!S.daily){delete S.lastLeagueBlock;delete S.regularReview;delete S.flags.finaleScout;S.phase="week";}
+  if(!S.duel&&!S.daily){delete S.lastLeagueBlock;delete S.regularReview;delete S.flags.finaleScout;delete S.preseason;delete S.worldReview;delete S.choiceResult;S.phase="afterMove";}
   // repeatable events can fire again next season
   ["nightout","gaffer","derby","injury_choice","newdeal"].forEach(id=>delete S.flags["done_"+id]);
   if(S.season%2===0){["newmanager","interview","interview2"].forEach(id=>delete S.flags["done_"+id]);} // slower-burn events
@@ -947,6 +947,9 @@ function startCareer(){
 }
 function beginCareer(name,country,pos,traits,avatar,world){
   newGame(name,country,pos,traits,false,avatar,null,null,world);
+  showRegularWelcome();
+}
+function showRegularWelcome(){
   card(`
     <div class="kicker">Season 1 · Age 16</div>
     <h2>Welcome to ${S.club.name}.</h2>
@@ -958,19 +961,29 @@ function trainBtns(){
   const t={tec:"Technique",pac:"Pace",phy:"Physique",men:"Mentality"};
   return Object.entries(t).map(([k,v])=>`<button class="btn alt" onclick="setTrain('${k}')">${v}<span class="sub">Focus development on ${v.toLowerCase()}</span></button>`).join("");
 }
-function setTrain(k){ S.training=k; if(S.duel || S.daily) S.phase="week"; save(); go(); }
+function setTrain(k){ if(!S||!["tec","pac","phy","men"].includes(k))return; S.training=k; S.phase="week"; delete S.preseason; save(); go(); }
 
 /* ---------- Main loop ---------- */
 function resumeRegularCareer(){
   if(!load()){screenStart();return;}
   window.WKAnalytics?.language();
+  if(S.retirement){retire();return;}
   if(!S.pendingCupPenalty&&S.regularReview?.season===S.season){
     renderReview(S.regularReview.result);
     return;
   }
-  if(S.phase==="leagueReport"&&S.lastLeagueBlock?.fixtures){
-    showRegularLeagueBlock();
-    return;
+  if(S.phase==="leagueReport"&&S.lastLeagueBlock?.fixtures){showRegularLeagueBlock();return;}
+  if(S.wc){resumeRegularWorldCup();return;}
+  switch(S.phase){
+    case "welcome":showRegularWelcome();return;
+    case "afterMove":if(S.transferNews)showRegularTransfer();else afterMove();return;
+    case "worldSofa":wcSofa();return;
+    case "worldReview":if(S.worldReview){renderWorldSummary(S.worldReview);return;}break;
+    case "beforeTraining":case "training":preSeason();return;
+    case "choiceResult":if(S.choiceResult){showRegularChoice();return;}break;
+  }
+  if(S.week===0&&!S.pendingEvent&&!S.storyMomentResult&&!S.pendingCupPenalty){
+    if(S.season===1){S.phase="welcome";save();showRegularWelcome();}else preSeason();return;
   }
   go();
 }
@@ -986,7 +999,8 @@ function go(){
   hud();
   if(!S){screenStart();return;}
   if(S.pendingCupPenalty){showCupPenalty();return;}
-  if(S.wc?.finalMoment&&!S.duel&&!S.daily){showWorldFinalMoment();return;}
+  if(S.wc&&!S.duel&&!S.daily){resumeRegularWorldCup();return;}
+  if(S.wc?.out||S.wc?.champ){wcSummary();return;}
   if(S.wc){card(`<div class="kicker">🌍 World Cup</div><h2>Tournament in progress.</h2><p>The squad hotel is quiet. The next game isn't.</p><button class="btn" onclick="wcMatch()">Next match →</button>`);return;}
   if(S.storyMomentResult&&WKStoryMoments.get(S,S.storyMomentResult.id)){showStoryMomentResult();return;}
   if(S.pendingEvent){showEvent(EVENTS.find(e=>e.id===S.pendingEvent));return;}
@@ -1046,9 +1060,21 @@ function choose(id,i){
     showStoryMomentResult();
     return;
   }
+  if(!S.duel&&!S.daily){
+    const out=duelFlavor(()=>typeof c.out==="function"?c.out(S):(Array.isArray(c.out)?pick(c.out):c.out));
+    S.choiceResult={kicker:ev.kicker,out};S.phase="choiceResult";save();showRegularChoice();return;
+  }
   save();
   const out=duelFlavor(()=>typeof c.out==="function"?c.out(S):(Array.isArray(c.out)?pick(c.out):c.out));
   card(`<div class="kicker">${ev.kicker}</div><p>${out}</p><button class="btn" onclick="playWeek()">Continue →</button>`);
+}
+function showRegularChoice(){
+  const r=S.choiceResult;if(!r)return;
+  card(`<div class="kicker">${r.kicker}</div><p>${r.out}</p><button class="btn" onclick="continueRegularChoice()">Continue →</button>`);
+}
+function continueRegularChoice(){
+  if(!S?.choiceResult||S.phase!=="choiceResult")return;
+  delete S.choiceResult;playWeek();
 }
 function playWeek(){
   const r=simWeek(); S.week++;
@@ -1206,6 +1232,7 @@ function acceptOffer(i){
   ]);
   S.fan=ri(rec.f[0],rec.f[1]); S.mgr=ri(rec.m[0],rec.m[1]); S.team=ri(rec.t[0],rec.t[1]);
   window._recLine=rec.line;
+  if(!S.duel&&!S.daily)S.transferNews={fee,line:rec.line};
   if(S.duel || S.daily){delete S.duelReview; delete S.dailyReview; S.phase="afterMove";}
   ageUp();
   const DEAL_LINES=[
@@ -1216,6 +1243,7 @@ function acceptOffer(i){
     s=>`Your shirt number was "already promised to the kitman's nephew," so you bought it back with signed boots. Business is business.`,
     s=>`The club unveils you at half-time. Half the crowd cheers. The other half is in the pie queue. You'll win them over.`
   ];
+  if(!S.duel&&!S.daily){S.transferNews.detail=duelFlavor(()=>pick(DEAL_LINES)(S));save();showRegularTransfer();return;}
   card(`<div class="kicker">Transfer news</div><h2>DONE DEAL ✍️</h2>
    <p>"${S.name} completes move to ${S.club.name}" — ${duelFlavor(()=>pick(DEAL_LINES)(S))}</p>
    <div class="srow" style="margin-top:8px"><span>Transfer fee</span><b class="money">${fmtM(window._lastFee)}</b></div>
@@ -1223,7 +1251,15 @@ function acceptOffer(i){
    <p style="margin-top:8px">${window._recLine||"New league. New teammates who don't pass to you yet."}</p>
    <button class="btn" onclick="afterMove()">Continue →</button>`);
 }
+function showRegularTransfer(){
+  const news=S.transferNews;if(!news)return afterMove();
+  card(`<div class="kicker">Transfer news</div><h2>DONE DEAL ✍️</h2>
+    <p>"${S.name} completes move to ${S.club.name}" — ${news.detail||"Your new club announces the signing."}</p>
+    <div class="srow" style="margin-top:8px"><span>Transfer fee</span><b class="money">${fmtM(news.fee)}</b></div>
+    <p style="margin-top:8px">${news.line}</p><button class="btn" onclick="afterMove()">Continue →</button>`);
+}
 function afterMove(){
+  if(!S.duel&&!S.daily)delete S.transferNews;
   if(wcDue()&&wcEligible()){wcIntro();return;}
   if(wcDue()){wcSofa();return;}
   preSeason();
@@ -1240,11 +1276,16 @@ function staySeason(){
   preSeason();
 }
 function preSeason(){
-  const promo=S.flags.justPromo, releg=S.flags.justReleg; S.flags.justPromo=false; S.flags.justReleg=false; if(S.duel || S.daily) S.phase="training"; save();
+  const regular=!S.duel&&!S.daily;
+  const prior=regular&&S.phase==="training"?S.preseason:null;
+  const promo=prior?prior.promo:S.flags.justPromo, releg=prior?prior.releg:S.flags.justReleg;
+  S.flags.justPromo=false; S.flags.justReleg=false; S.phase="training";
+  if(regular){delete S.worldReview;S.preseason=prior||{promo,releg,line:pick(PRESEASON_LINES)};}
+  save();
   card(`<div class="kicker">Season ${S.season} · Age ${S.age}</div><h2>${promo?"PROMOTED! 🎉":releg?"Relegated. 😔":"Pre-season begins."}</h2>
    ${promo?`<p><b>${S.club.name} are going up.</b> Welcome to the ${leagueName(S.tier)} — bigger grounds, sharper defenders, better wages. The open-top bus parade lasted four hours.</p>`:""}
    ${releg?`<p><b>${S.club.name} are going down.</b> Welcome to the ${leagueName(S.tier)} — smaller crowds, angrier phone-ins, and a dressing room that needs dragging back up. Loyalty now would make you a legend. Just saying.</p>`:""}
-   <p>${duelFlavor(()=>pick(PRESEASON_LINES))}</p>
+   <p>${regular?S.preseason.line:duelFlavor(()=>pick(PRESEASON_LINES))}</p>
    <p style="margin-top:8px">Training focus this season:</p>${trainBtns()}`);
 }
 function forceRetire(){
@@ -1254,8 +1295,10 @@ function forceRetire(){
 }
 function retire(){
   if(S.duel){duelEnd();return;}
+  if(!S)return;
+  const run=S, alreadyRetiring=!!S.retirement;
   const l=legacy(); const c=S.car; const pname=S.name; const wasDaily=S.daily; const ppos=S.pos; const pav=S.av;
-  adBreak(()=>{});
+  if(!alreadyRetiring)adBreak(()=>{});
   const seasons=c.seasons.length;
   try{
     if(c.clubs.length===1&&seasons>=15)ach("onelove");
@@ -1263,13 +1306,15 @@ function retire(){
     if(l.grade==="GOAT")ach("goat");
   }catch(e){}
   if(wasDaily){try{const k="wk_daily_"+wasDaily; if(l.pts>(+localStorage.getItem(k)||0))localStorage.setItem(k,l.pts);}catch(e){}}
-  const hofEntry={n:pname,grade:l.grade,pts:l.pts,goals:c.goals,troph:c.trophies.length,bdo:c.ballonDor||0,wc:(c.wc&&c.wc.titles)||0,peak:c.peak||0,seasons,av:pav,natCap:!!c.natCap};
-  // Regular careers already enter automatically. Daily runs remain opt-in.
-  const hallSaved=!wasDaily&&hofSave(hofEntry);
+  const hofEntry=S.retirement?.entry||{n:pname,grade:l.grade,pts:l.pts,goals:c.goals,troph:c.trophies.length,bdo:c.ballonDor||0,wc:(c.wc&&c.wc.titles)||0,peak:c.peak||0,seasons,av:pav,natCap:!!c.natCap};
+  // Persist the retirement checkpoint before the Hall entry. Retrying the same ID is safe.
+  if(!wasDaily&&!S.retirement){hofEntry.id=globalThis.crypto?.randomUUID?.()||"career-"+Date.now()+"-"+Math.random().toString(36).slice(2);S.retirement={entry:hofEntry};}
+  const hallSaved=!wasDaily&&completeRegularRetirement(run);
   window._hofPending=hallSaved?null:hofEntry;
+  window._retirementRun=!wasDaily&&!hallSaved?run:null;
   window._lastCar=c;
-  window.WKAnalytics?.finish(S);
-  wipe();
+  if(!alreadyRetiring)window.WKAnalytics?.finish(S);
+  if(wasDaily)wipe();
   S=null; hud();
   const bd=c.ballonDor?`<div class="srow"><span>🏆 Ballon d'Or</span><b class="trophy">×${c.ballonDor}</b></div>`:"";
   window._carShare=`Wonderkid — ${pname}: ${l.grade} (${l.pts.toLocaleString()} legacy pts) · ${c.goals} goals · ${c.trophies.length} trophies${c.ballonDor?` · ${c.ballonDor}× Ballon d'Or`:""}${(c.wc&&c.wc.titles)?" · WORLD CUP WINNER 🌍":""} ⚽ wonderkidgame.com`;
@@ -1284,7 +1329,7 @@ function retire(){
     <p class="center" style="font-weight:700">${l.title}</p>
     <div class="big">${l.pts.toLocaleString()} <span style="font-size:16px;color:var(--muted)">legacy pts</span></div>
     <button type="button" class="btn alt" style="margin-top:12px" onclick="retirementHall(this)">${retirementHallLabel(hallSaved,wasDaily)}</button>
-    <p class="sub" id="retirement-hall-status" role="status" hidden></p>
+    <p class="sub" id="retirement-hall-status" role="status" ${!wasDaily&&!hallSaved?"":"hidden"}>${!wasDaily&&!hallSaved?"Couldn’t save this player. Your career is retained; retry before starting another.":""}</p>
     <div style="margin-top:10px">
       <div class="srow"><span>Appearances</span><b>${c.apps}</b></div>
       <div class="srow"><span>Goals / Assists</span><b>${c.goals} / ${c.assists}</b></div>
@@ -1443,8 +1488,10 @@ function wcPlayMatch(){
   w.n++;
   if(idx===6&&!S.duel&&!S.daily)w.finalMoment={kind:"wc",us:S.country,them:opp,won:win,ourScore:gf,theirScore:ga,goals:g,
     decider:Math.abs(gf-ga)===1&&Math.min(gf,ga)>=g&&wkMomentHash(S.country+"|"+S.season)%3===0?"et":"normal"};
+  const result={stage:WC_STAGES[idx],opp,win,gf,ga,r,g,idx};
+  if(!S.duel&&!S.daily)w.lastMatch=result;
   save();
-  return {stage:WC_STAGES[idx],opp,win,gf,ga,r,g,idx};
+  return result;
 }
 function wcFinish(){
   const w=S.wc; const avg=w.rsum/Math.max(1,w.n);
@@ -1457,11 +1504,15 @@ function wcFinish(){
   if(avg>=8.0&&w.n>=7){out.gball=true; S.car.wc.gball++; S.car.awards.push("World Cup Golden Ball");}
   if(!w.champ&&w.n>=6)S.rep=clamp(S.rep+6,0,100);
   if(!S.duel&&!S.daily) S.regularAwardWorld={season:S.season,...out};
-  S.wc=null; if(S.duel || S.daily) S.phase="beforeTraining"; save();
+  S.wc=null;
+  if(S.duel||S.daily) S.phase="beforeTraining";
+  else {S.worldReview=out;S.phase="worldReview";}
+  save();
   return out;
 }
 function wcSofa(){
   duelCheckpoint("beforeTraining");
+  if(!S.duel&&!S.daily){S.phase="worldSofa";save();}
   card(`<div class="kicker">🌍 World Cup summer</div><h2>You watch it from the sofa.</h2>
    <p>${duelFlavor(()=>pick(["No call-up this time. You mute the group chat when the squad drops.","The pundits list players 'unlucky to miss out'. Your name isn't even in that list. Noted.","You do the sticker album anyway. It stings a little.","Your barber asks if you're 'resting' this summer. You change barbers."]))}</p>
    <p style="margin-top:8px">Motivation: acquired. In four years, that's you.</p>
@@ -1469,6 +1520,9 @@ function wcSofa(){
 }
 function wcIntro(){
   wcStart();
+  renderWorldIntro();
+}
+function renderWorldIntro(){
   card(`<div class="kicker">🌍 WORLD CUP · Age ${S.age}</div>
    <h2>The call comes. You're going to the World Cup.</h2>
    <p><span>${duelFlavor(()=>pick(["Your whole street hangs flags out. Including the neighbour who once reported your ball over his fence.","Your mum answers the phone and screams for a full minute before you can speak.","The letter has a crest on it. You read it eleven times.","Squad announcement live on TV — your name, your face, your childhood photo somehow."]))}</span> <span>${S.country} expects.</span></p>
@@ -1479,11 +1533,24 @@ function showWorldFinalMoment(){
   if(!w?.finalMoment)return;
   renderCareerMoment(w.finalMoment,()=>{if(S?.wc===w)wcSummary();});
 }
+function resumeRegularWorldCup(){
+  const w=S?.wc;if(!w)return;
+  if(w.finalMoment){showWorldFinalMoment();return;}
+  if(w.lastMatch){renderWorldMatch(w.lastMatch);return;}
+  if(w.out||w.champ||w.n>=7){wcSummary();return;}
+  if(w.n===0){renderWorldIntro();return;}
+  card(`<div class="kicker">🌍 World Cup</div><h2>Tournament in progress.</h2><button class="btn" onclick="wcMatch()">Next match →</button>`);
+}
 function wcMatch(){
-  if(!S.wc)return;
+  if(!S?.wc)return;
   if(S.wc.finalMoment&&!S.duel&&!S.daily){showWorldFinalMoment();return;}
+  if(S.wc.out||S.wc.champ||S.wc.n>=7){wcSummary();return;}
   const m=wcPlayMatch(); const w=S.wc;
   if(w.finalMoment&&!S.duel&&!S.daily){showWorldFinalMoment();return;}
+  renderWorldMatch(m);
+}
+function renderWorldMatch(m){
+  const w=S.wc;if(!w)return;
   const rc=m.r>=7.5?"var(--gold)":m.r>=6.5?"#9fd4ef":"#f2a08d";
   const lines=[];
   if(m.g>0)lines.push(`⚽ You scored${m.g>1?" twice":""}! ${duelFlavor(()=>pick(["The commentator does the full scream.","Somewhere your first coach nods slowly.","The pub back home erupts."]))}`);
@@ -1501,7 +1568,11 @@ function wcMatch(){
     ${next}`);
 }
 function wcSummary(){
-  const o=wcFinish();
+  if(!S)return;
+  const o=S.wc?wcFinish():S.worldReview;
+  if(o)renderWorldSummary(o);
+}
+function renderWorldSummary(o){
   const head=o.champ?`WORLD CHAMPION. Nothing will ever top this.`:(o.games>=6?`So close. The whole country dreamed with you.`:(o.games>3?`A knockout exit. It stays with you.`:`Out in the groups. Long flight home.`));
   card(`<div class="kicker">🌍 World Cup ${o.champ?"· CHAMPIONS":"over"}</div>
     <h2>${head}</h2>
@@ -1697,7 +1768,7 @@ const ACH={
   goat:{t:"The GOAT",d:"Retire with the GOAT grade"},
   wcminnow:{t:"Against All Odds",d:"Win the World Cup with an underdog nation"},
 };
-function achGot(){try{return JSON.parse(localStorage.getItem("wk_ach")||"[]");}catch(e){return [];}}
+function achGot(){try{const rows=JSON.parse(localStorage.getItem("wk_ach")||"[]");return Array.isArray(rows)?rows.filter(x=>typeof x==="string"):[];}catch(e){return [];}}
 function achCount(){return achGot().length+"/"+Object.keys(ACH).length;}
 function ach(id){
   try{
@@ -1710,40 +1781,25 @@ function ach(id){
 }
 function mountRecordOverlay(overlay,closeToHome){
   const previousFocus=document.activeElement;
-  const close=overlay.querySelector("[data-record-close]");
-  const heading=overlay.querySelector("h2");
+  const page=overlay.firstElementChild,close=page.querySelector("[data-record-close]"),heading=page.querySelector("h2");
+  const previous=Array.from(stage.childNodes);
   const dismiss=()=>{
     if(closeToHome){
       if(window.parent!==window)window.parent.postMessage({type:"wonderkid:close-records"},location.origin);
       else location.replace("index.html");
       return;
     }
-    overlay.remove();
-    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});
+    if(!page.isConnected)return;
+    stage.replaceChildren(...previous);
+    if(previousFocus?.isConnected){previousFocus.focus({preventScroll:true});previousFocus.scrollIntoView({block:"nearest"});}
   };
-  if(closeToHome){
-    // The Play embed measures #app; fixed overlays do not contribute to that
-    // height. Shortcut entries are full pages and use the outer page scroll.
-    const page=overlay.firstElementChild;
-    page.classList.add("record-page");
-    page.setAttribute("role","region");
-    page.removeAttribute("aria-modal");
-    close.addEventListener("click",dismiss);
-    page.addEventListener("keydown",e=>{
-      if(e.key==="Escape"){e.preventDefault();dismiss();}
-    });
-    stage.replaceChildren(page);
-    heading.focus({preventScroll:true});
-    return;
-  }
+  page.classList.add("record-page");
+  page.setAttribute("role","region");
+  page.removeAttribute("aria-modal");
   close.addEventListener("click",dismiss);
-  overlay.onclick=e=>{if(e.target===overlay)dismiss();};
-  overlay.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){e.preventDefault();dismiss();}
-    if(e.key==="Tab"){e.preventDefault();close.focus();}
-  });
-  document.body.appendChild(overlay);
-  heading.focus({preventScroll:true});
+  page.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();dismiss();}});
+  stage.replaceChildren(page);
+  heading.focus({preventScroll:true});heading.scrollIntoView({block:"start",behavior:"instant"});
 }
 function showAchievements(closeToHome=false){
   const got=achGot();
@@ -1789,11 +1845,12 @@ function avStep(key,dir){
 }
 
 /* ---------------- HALL OF FAME (legends persist forever) ---------------- */
-function hofAll(){try{return JSON.parse(localStorage.getItem("wk_hof")||"[]");}catch(e){return[];}}
+function hofAll(){try{const rows=JSON.parse(localStorage.getItem("wk_hof")||"[]");return Array.isArray(rows)?rows.filter(e=>e&&typeof e.n==="string"):[];}catch(e){return[];}}
 function hofSave(e){
   if(!e)return false;
   try{
     const rows=hofAll();
+    if(e.id&&rows.some(row=>row.id===e.id))return true;
     rows.unshift(e);
     localStorage.setItem("wk_hof",JSON.stringify(rows.slice(0,50)));
     return true;
@@ -1803,10 +1860,20 @@ function retirementHallLabel(saved,daily){
   if(saved)return '<span>🏛 View in Hall of Fame</span><span class="sub">This player is in your Hall of Fame.</span>';
   return '<span>🏛 Add to Hall of Fame</span>'+ (daily?'<span class="sub">Immortalise today\'s run</span>':"");
 }
+function completeRegularRetirement(run){
+  if(!run?.retirement?.entry)return false;
+  try{
+    localStorage.setItem(REGULAR_SAVE_KEY,JSON.stringify(run));
+    if(!hofSave(run.retirement.entry))return false;
+    localStorage.removeItem(REGULAR_SAVE_KEY);return true;
+  }catch(e){return false;}
+}
 function retirementHall(button){
   if(!window._hofPending){showHall();return;}
   const status=$("retirement-hall-status");
-  if(hofSave(window._hofPending)){
+  const saved=window._retirementRun?completeRegularRetirement(window._retirementRun):hofSave(window._hofPending);
+  if(saved){
+    window._retirementRun=null;
     window._hofPending=null;
     button.innerHTML=retirementHallLabel(true,false);
     status.hidden=true;
