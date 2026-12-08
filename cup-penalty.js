@@ -63,11 +63,16 @@ function continueCupPenalty(showWinners=true){
   }
   const block=p.block;
   const report=S.lastLeagueBlock;
+  // The saved match is the same result used by the celebration and details panel.
+  const final=block.moments?.find(m=>m.kind==="dc"&&m.pending);
+  if(final){final.won=p.result.won;final.pending=false;final.them=p.opponent;
+    final.ourScore=p.format!=="shootout"&&p.result.shot==="goal"?2:1;final.theirScore=1;
+    final.decider=p.format==="shootout"||p.result.shot!=="goal"?"pens":"normal";}
   if(S.phase==="leagueReport"&&block.fixtures){
     // After JSON save/load the block stored on the pending penalty is a
     // separate object from lastLeagueBlock; retain the note just committed.
     const chosen=report?.moments?.[report.momentIndex||0];
-    if(chosen?.pending)block.momentIndex=(report.momentIndex||0)+1;
+    if(chosen?.pending||chosen===final)block.momentIndex=(report.momentIndex||0)+1;
     S.lastLeagueBlock=block;
   }
   delete S.pendingCupPenalty;
@@ -94,7 +99,7 @@ function showCupPenalty(){
   const shotTitles={goal:"Goal! Cup winners.",saved:"Saved.",high:"Over the bar.",weak:"Too soft.",wide:"Wide."};
   const follow=result ? (result.shot==="goal"&&!shootout?"Your winning kick makes it 2–1 at full time.":result.won?"It stayed 1–1, but your club won the shootout.":"It stayed 1–1 and your club lost the shootout.") : "";
   const outcome=result
-    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2><p>${result.simulated?"Simulated kick. ":""}${t(follow)}</p><button class="btn" onclick="continueCupPenalty()">${t(result.won?"See trophy lift":"Continue to match block")}</button>`
+    ? `<h2 id="kick-heading" tabindex="-1">${shotTitles[result.shot]}</h2><p>${result.simulated?"Simulated kick. ":""}${t(follow)}</p><button class="btn" onclick="continueCupPenalty()">${t("Continue →")}</button>`
     : `<h2 id="kick-heading">${t(shootout?"The shootout is yours to finish":"One kick to go ahead")}</h2><p>Pick your spot, then hit Strike when the marker is in the green.</p>
        <div class="kick-aims" role="group" aria-label="Shot direction">
         <button type="button" class="btn alt" data-kick-aim="left" aria-pressed="false">Left</button>

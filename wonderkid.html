@@ -546,14 +546,14 @@ function trainingGain(){
 function simWeek(){
   // returns a match-block result object
   const league=LEAGUES[S.tier];
-  const regular=!S.daily&&!S.duel, playerGames=[], moments=[];
+  const regular=!S.daily&&!S.duel, playerGames=[], moments=[], cupRounds=[];
   if(S.injury>0){
     S.injury--; S.form=clamp(S.form-3,0,100); S.fitness=clamp(S.fitness+18,0,100);
     if(!regular)return {injured:true};
     S.flags.derby=false;
     const r=regularLeagueBlock([]);
     const posNow=bankLeagueBlock(r.pts);
-    return {injured:true, ...r,posNow,cupNotes:simulateCupRounds(6.3,0,moments),moments};
+    return {injured:true, ...r,posNow,cupNotes:simulateCupRounds(6.3,0,moments,cupRounds),moments,cupRounds};
   }
   const minutes={prospect:0.35,rotation:0.6,starter:0.95,star:1}[S.role];
   const apps=Math.round(4*minutes*rnd(0.7,1.05));
@@ -618,14 +618,14 @@ function simWeek(){
       else rec+="L ";
     }
   }
-  const posNow=bankLeagueBlock(pts),cupNotes=simulateCupRounds(avg,apps,regular?moments:null);
-  return {apps,goals,assists,avg,motm,x1,x2,injuredNow:S.injury>0&&true,intl,derby,rec:rec.trim(),pts,posNow,cupNotes,...(regular?{fixtures,moments}:{})};
+  const posNow=bankLeagueBlock(pts),cupNotes=simulateCupRounds(avg,apps,regular?moments:null,cupRounds);
+  return {apps,goals,assists,avg,motm,x1,x2,injuredNow:S.injury>0&&true,intl,derby,rec:rec.trim(),pts,posNow,cupNotes,...(regular?{fixtures,moments,cupRounds}:{})};
 }
 function bankLeagueBlock(pts){
   S.ssn.tp=(S.ssn.tp||0)+pts; S.ssn.gp=(S.ssn.gp||0)+4;
   return standingForPoints(S.ssn.tp,S.ssn.gp,!S.daily&&!S.duel);
 }
-function simulateCupRounds(avg,apps,moments){
+function simulateCupRounds(avg,apps,moments,cupRounds=[]){
   S.cup=S.cup||{dc:{r:0,out:false},ec:{on:S.tier===4,r:0,out:false}};
   // ---- cup rounds on the calendar ----
   const cupNotes=[]; const blk=S.week+1; const C=S.cup;
@@ -638,7 +638,8 @@ function simulateCupRounds(avg,apps,moments){
       if(maybeQueueCupPenalty(cupName,p,apps)){
         if(final&&moments)moments.push(wkMomentCup("dc",cupName,null,true));
       }else{
-        const won=RNG()<p;
+        const won=RNG()<p, round=dcLbl[C.dc.r];
+        if(moments&&!final)cupRounds.push(wkMomentCup("dc",cupName,won,false,round));
         if(won){C.dc.r++; cupNotes.push(`🏆 ${cupName} ${dcLbl[C.dc.r-1]}: through!${C.dc.r===5?" CUP WINNERS!":""}`);}
         else{C.dc.out=true; cupNotes.push(`🏆 ${cupName}: out at ${dcLbl[C.dc.r]}.`);}
         if(final&&moments)moments.push(wkMomentCup("dc",cupName,won));
@@ -649,7 +650,8 @@ function simulateCupRounds(avg,apps,moments){
     const ecSched=[4,5,6,7,8], ecLbl=["the group stage","R16","QF","SF","the FINAL"];
     if(ecSched[C.ec.r]===blk){
       const p=clamp([0.56,0.38,0.34,0.30,0.26][C.ec.r]+(avg-6.5)*0.08+(S.club.str-LEAGUES[S.tier].avg)*0.01,0.05,0.92);
-      const final=C.ec.r===4,won=RNG()<p;
+      const final=C.ec.r===4,won=RNG()<p,round=ecLbl[C.ec.r];
+      if(moments&&!final)cupRounds.push(wkMomentCup("ec","European Cup",won,false,round));
       if(won){C.ec.r++; cupNotes.push(`⭐ European Cup ${ecLbl[C.ec.r-1]}: through!${C.ec.r===5?" CHAMPIONS OF EUROPE!!":""}`);}
       else{C.ec.out=true; cupNotes.push(`⭐ European Cup: out at ${ecLbl[C.ec.r]}.`);}
       if(final&&moments)moments.push(wkMomentCup("ec","European Cup",won));
@@ -992,7 +994,7 @@ function continueLeagueReport(){
   go();
 }
 function reportCard(html,r){
-  const panel=matchDetailsPanel(r.fixtures);
+  const panel=matchDetailsPanel(r.fixtures,[...(r.cupRounds||[]),...(r.moments||[]).filter(m=>(m.kind==="dc"||m.kind==="ec")&&!m.pending)]);
   card(panel?'<div class="match-block-layout"><div class="match-block-main">'+html+'</div>'+panel+'</div>':html);
 }
 function go(){
